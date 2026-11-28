@@ -2432,6 +2432,42 @@ export type Database = {
         Args: { p_job: string; p_accepted: boolean; p_note?: string }
         Returns: undefined
       }
+      record_quality_audit: {
+        Args: { p_job: string; p_items: Json; p_note?: string }
+        Returns: string
+      }
+      quality_audit_areas: {
+        Args: { p_job: string }
+        Returns: { item_id: string; item_name: string; group_name: string | null; section_name: string | null; result: string | null; note: string | null }[]
+      }
+      vendor_quality_audits: {
+        Args: { p_vendor: string; p_from: string; p_to: string }
+        Returns: {
+          audit_id: string
+          job_id: string
+          site_name: string
+          scheduled_start: string
+          audited_at: string
+          score: number | null
+          passed: number
+          failed: number
+          note: string | null
+        }[]
+      }
+      enterprise_quality_audits: {
+        Args: { p_enterprise: string; p_from: string; p_to: string }
+        Returns: {
+          audit_id: string
+          job_id: string
+          vendor_org_id: string
+          vendor_name: string
+          site_name: string
+          scheduled_start: string
+          audited_at: string
+          score: number | null
+          failed_areas: string[]
+        }[]
+      }
       vendor_rework: {
         Args: { p_vendor: string; p_from: string; p_to: string }
         Returns: {

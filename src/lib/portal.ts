@@ -10,6 +10,7 @@ export type PortalKind = 'admin' | 'enterprise' | 'pro' | 'client' | 'buyer'
 export const ENTERPRISE_NAV: NavItem[] = [
   { label: 'Overview', to: '/enterprise', exact: true },
   { label: 'Delivery', to: '/enterprise/delivery' },
+  { label: 'Quality audits', to: '/enterprise/quality' },
   { label: 'Reports', to: '/enterprise/reports' },
   { label: 'Vendors', to: '/enterprise/vendors' },
   { label: 'Sites and clients', to: '/enterprise/sites' },
@@ -21,6 +22,7 @@ export const PRO_NAV: NavItem[] = [
   { label: 'Dispatch', to: '/pro/dispatch' },
   { label: 'Jobs and crew', to: '/pro/jobs' },
   { label: 'Performance', to: '/pro/performance' },
+  { label: 'Quality audits', to: '/pro/quality' },
   { label: 'Shifts', to: '/pro/shifts', feature: 'shifts' },
   { label: 'Profile and rates', to: '/pro/profile' },
   { label: 'Verification', to: '/pro/verification' },
