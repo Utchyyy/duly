@@ -529,6 +529,7 @@ export type Database = {
       }
       contracts: {
         Row: {
+          roll_ahead_weeks: number
           billing: string
           brief_id: string
           brief_version: number
@@ -550,6 +551,7 @@ export type Database = {
           vendor_org_id: string
         }
         Insert: {
+          roll_ahead_weeks?: number
           billing?: string
           brief_id: string
           brief_version: number
@@ -571,6 +573,7 @@ export type Database = {
           vendor_org_id: string
         }
         Update: {
+          roll_ahead_weeks?: number
           billing?: string
           brief_id?: string
           brief_version?: number
@@ -774,6 +777,29 @@ export type Database = {
             columns: ["vendor_org_id"]
             isOneToOne: false
             referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rota_slots: {
+        Row: {
+          id: string
+          vendor_org_id: string
+          contract_id: string
+          user_id: string
+          weekday: string
+          role: string
+          created_by: string | null
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [
+          {
+            foreignKeyName: "rota_slots_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "contracts"
             referencedColumns: ["id"]
           },
         ]
@@ -2506,6 +2532,22 @@ export type Database = {
           hours_overdue: number
           raised_by_side: string
         }[]
+      }
+      set_rota_slot: {
+        Args: { p_contract: string; p_user: string; p_weekday: string; p_role?: string }
+        Returns: undefined
+      }
+      clear_rota_slot: {
+        Args: { p_slot: string }
+        Returns: undefined
+      }
+      set_contract_rolling: {
+        Args: { p_contract: string; p_weeks: number }
+        Returns: number
+      }
+      import_rota: {
+        Args: { p_vendor: string; p_rows: Json; p_dry_run?: boolean }
+        Returns: { line: number; ok: boolean; message: string }[]
       }
       record_quality_audit: {
         Args: { p_job: string; p_items: Json; p_note?: string }
