@@ -21,6 +21,9 @@ export type OutboxEntry = {
   areaId: string
   /** The cleaning area (from the work schedule) this photo shows, if the crew tagged one. The database files it under its sub-section. */
   planItemId?: string | null
+  /** A photo for a focus task (the before or after of a one-off job) rather than for the visit's checklist. `areaId` is then 'focus'. */
+  target?: 'focus'
+  taskId?: string
   kind: PhotoKind
   /** Where it will live in the evidence bucket: <job>/<area>/<time>-<kind>.<ext>. Fixed at capture. */
   path: string
@@ -92,11 +95,20 @@ export type PhotoSink = {
     lat: number | null
     lng: number | null
   }) => Promise<void>
+  /** Focus-task photos go to their own bucket and are recorded on the task. Both are safe to repeat. */
+  uploadFocus: (path: string, blob: Blob, mime: string) => Promise<void>
+  setFocusPhoto: (row: { task_id: string; kind: 'pre' | 'post'; path: string; taken_at: string }) => Promise<void>
 }
 
 /** Upload the file, then add the evidence row unless it is already there. Safe to call again after any failure. */
-export async function deliver(sink: PhotoSink, entry: Pick<OutboxEntry, 'jobId' | 'areaId' | 'planItemId' | 'kind' | 'path' | 'mime' | 'blob' | 'lat' | 'lng' | 'takenAt'>): Promise<void> {
+export async function deliver(sink: PhotoSink, entry: Pick<OutboxEntry, 'jobId' | 'areaId' | 'planItemId' | 'target' | 'taskId' | 'kind' | 'path' | 'mime' | 'blob' | 'lat' | 'lng' | 'takenAt'>): Promise<void> {
   try {
+    if (entry.target === 'focus') {
+      if (!entry.taskId) throw new SendError('rejected', 'A focus photo needs its task')
+      await sink.uploadFocus(entry.path, entry.blob, entry.mime)
+      await sink.setFocusPhoto({ task_id: entry.taskId, kind: entry.kind === 'photo_before' ? 'pre' : 'post', path: entry.path, taken_at: entry.takenAt })
+      return
+    }
     await sink.upload(entry.path, entry.blob, entry.mime)
     if (!(await sink.evidenceExists(entry.path))) {
       await sink.insertEvidence({

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Empty } from '#/components/Shells'
+import { useCrewOutbox } from '#/components/CrewDevice'
 import { Badge, ErrorNote, Field, Loading } from '#/components/ui'
+import { useAuth } from '#/lib/auth'
+import { friendlyError } from '#/lib/crew/outbox'
 import { must, useLoad, when } from '#/lib/format'
 import { SIDE_LABEL, checkFocusPhoto, finishProblem, focusPhotoPath, isOverdue } from '#/lib/focus'
 import type { FocusPhotoKind, FocusSide } from '#/lib/focus'
@@ -37,6 +40,13 @@ export function FocusTasks({ mode, scope = {}, jobId }: { mode: 'crew' | 'vendor
     return { tasks, pairs }
   }, [scope.siteId, scope.vendorId, mode])
   const urls = usePhotoUrls(data?.tasks)
+  // When a photo that was waiting on the phone has gone, look again so it shows.
+  const waitingNow = useOptionalOutbox(mode)?.entries.length ?? 0
+  const waitingBefore = useRef(waitingNow)
+  useEffect(() => {
+    if (waitingNow < waitingBefore.current) reload()
+    waitingBefore.current = waitingNow
+  }, [waitingNow])
   if (error && !data) return <ErrorNote message={error} />
   if (!data) return <Loading />
   const open = data.tasks.filter((t) => t.status === 'open')
@@ -166,6 +176,9 @@ function RaiseForm({ pairs, onRaised }: { pairs: Pair[]; onRaised: () => void })
 function TaskCard({ task, urls, mode, jobId, onChange }: { task: TaskRow; urls: Record<string, string>; mode: 'crew' | 'vendor' | 'enterprise'; jobId?: string; onChange: () => void }) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  const { session } = useAuth()
+  const outbox = useOptionalOutbox(mode)
   const input = useRef<HTMLInputElement>(null)
   const kind = useRef<FocusPhotoKind>('pre')
   const open = task.status === 'open'
@@ -177,13 +190,40 @@ function TaskCard({ task, urls, mode, jobId, onChange }: { task: TaskRow; urls: 
     if (bad) return setProblem(bad)
     setBusy(true)
     setProblem(null)
-    const path = focusPhotoPath(task.id, kind.current, file.name)
+    setNote(null)
+    const k = kind.current
+    const path = focusPhotoPath(task.id, k, file.name)
+    if (mode === 'crew' && outbox && jobId && session?.user.id) {
+      // The crew's phone may have no signal: the photo is kept and sent later with its original time, like a visit photo.
+      try {
+        const outcome = await outbox.submit({
+          id: crypto.randomUUID(),
+          userId: session.user.id,
+          jobId,
+          areaId: 'focus',
+          target: 'focus',
+          taskId: task.id,
+          kind: k === 'pre' ? 'photo_before' : 'photo_after',
+          path,
+          mime: file.type || 'image/jpeg',
+          blob: file,
+          lat: null,
+          lng: null,
+          takenAt: new Date().toISOString(),
+        })
+        if (outcome === 'sent') onChange()
+        else setNote('Saved on this phone. It will upload as soon as you have a signal.')
+      } catch (err) {
+        setProblem(friendlyError(err))
+      }
+      return setBusy(false)
+    }
     const up = await supabase().storage.from('focus-evidence').upload(path, file, { contentType: file.type || undefined, upsert: false })
     if (up.error) {
       setBusy(false)
       return setProblem('The photo did not upload. Check your connection and try again.')
     }
-    const { error } = await supabase().rpc('set_focus_photo', { p_task: task.id, p_kind: kind.current, p_path: path })
+    const { error } = await supabase().rpc('set_focus_photo', { p_task: task.id, p_kind: k, p_path: path })
     setBusy(false)
     if (error) return setProblem(error.message)
     onChange()
@@ -204,6 +244,7 @@ function TaskCard({ task, urls, mode, jobId, onChange }: { task: TaskRow; urls: 
     onChange()
   }
   const finish = () => {
+    if (outbox?.entries.some((e) => e.taskId === task.id)) return setProblem('A photo for this task is still waiting to upload. Finish once it has been sent, which needs a signal.')
     const p = finishProblem(task)
     if (p) return setProblem(p)
     void run(() => supabase().rpc('complete_focus_task', { p_task: task.id, p_job: jobId }))
@@ -237,6 +278,7 @@ function TaskCard({ task, urls, mode, jobId, onChange }: { task: TaskRow; urls: 
         </div>
       )}
       <ErrorNote message={problem} />
+      {note && <p className="rounded-lg bg-tint p-3 text-sm text-primary">{note}</p>}
       {canWork && (
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-ghost text-sm" disabled={busy} onClick={() => pick('pre')}>
@@ -258,4 +300,10 @@ function TaskCard({ task, urls, mode, jobId, onChange }: { task: TaskRow; urls: 
       <input ref={input} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void photo(e.target.files?.[0])} />
     </div>
   )
+}
+
+/** The crew's photo outbox, only on the crew job sheet (it needs CrewDevice around it). Pro and Enterprise send straight away. */
+function useOptionalOutbox(mode: 'crew' | 'vendor' | 'enterprise') {
+  // Hooks may not be called conditionally, but `mode` never changes for one card, so this is a stable choice.
+  return mode === 'crew' ? useCrewOutbox() : null
 }
