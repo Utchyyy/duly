@@ -85,3 +85,19 @@ export function activeNav(items: NavItem[], pathname: string): NavItem | null {
   }
   return best
 }
+
+/** Where "Back" goes when there is nowhere in the app to go back to (the page was opened from a link or a refresh). */
+export function backFallback(kind: PortalKind): string {
+  switch (kind) {
+    case 'admin':
+      return '/admin'
+    case 'enterprise':
+      return '/enterprise/delivery'
+    case 'pro':
+      return '/pro/jobs'
+    case 'client':
+      return '/client'
+    default:
+      return '/'
+  }
+}

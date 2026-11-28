@@ -1,5 +1,6 @@
-import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
+import { BackLink } from '#/components/BackLink'
 import { Gate } from '#/components/Gate'
 import { WorkPlanView } from '#/components/WorkPlan'
 import { Empty, PortalShell } from '#/components/Shells'
@@ -67,9 +68,7 @@ function Brief() {
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <div>
-        <Link to={brief.org?.segment === 'homeowner' ? '/' : brief.org?.segment === 'enterprise' ? '/enterprise' : '/business'} className="link-action text-sm font-medium text-primary">
-          ← Back
-        </Link>
+        <BackLink fallback={brief.org?.segment === 'homeowner' ? '/' : brief.org?.segment === 'enterprise' ? '/enterprise' : '/business'} />
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="text-3xl">{brief.title}</h1>
           <Badge value={locked ? 'locked' : 'draft'}>{locked ? `Locked · v${version.version}` : `Draft · v${version.version}`}</Badge>

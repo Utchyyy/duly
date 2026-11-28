@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { Children, cloneElement, isValidElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { label } from '#/lib/format'
 
 const good = new Set(['locked', 'submitted', 'accepted', 'active', 'quality_verified', 'paid', 'verified', 'succeeded', 'resolved', 'met'])
@@ -46,20 +47,40 @@ export function Section({ id, title, action, children }: { id?: string; title: s
   )
 }
 
+type Cell = ReactElement<{ colSpan?: number; 'data-label'?: string }>
+type Row = ReactElement<{ children?: ReactNode }>
+
+/** Gives each cell of each row its column's name, so a small screen can show every row as a card of "name: value" lines. */
+function labelled(rows: ReactNode, head: string[]): ReactNode {
+  return Children.map(rows, (row) => {
+    if (!isValidElement(row) || row.type !== 'tr') return row
+    let col = 0
+    const cells = Children.map((row as Row).props.children, (cell) => {
+      if (!isValidElement(cell) || cell.type !== 'td') return cell
+      const span = (cell as Cell).props.colSpan ?? 1
+      const name = span === 1 ? head[col] : undefined
+      col += span
+      return name ? cloneElement(cell as Cell, { 'data-label': name }) : cell
+    })
+    return cloneElement(row as Row, undefined, cells)
+  })
+}
+
+/** A table on a wide screen; on a small screen (under 768px) each row becomes a card with the column names beside the values, so nothing scrolls sideways. */
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
     <div className="card overflow-x-auto">
-      <table className="w-full text-left text-sm">
+      <table className="stack-table w-full text-left text-sm">
         <thead className="border-b border-line text-ink-2">
           <tr>
-            {head.map((h) => (
-              <th key={h} className="whitespace-nowrap p-3 font-medium">
+            {head.map((h, i) => (
+              <th key={`${i}-${h}`} className="whitespace-nowrap p-3 font-medium">
                 {h}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="[&>tr]:border-b [&>tr]:border-line [&>tr:last-child]:border-0 [&_td]:p-3">{children}</tbody>
+        <tbody className="[&>tr]:border-b [&>tr]:border-line [&>tr:last-child]:border-0 [&_td]:p-3">{labelled(children, head)}</tbody>
       </table>
     </div>
   )

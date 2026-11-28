@@ -2,15 +2,19 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PhotoStrip, useSignedUrls } from '#/components/Evidence'
 import type { EvidenceRow } from '#/components/Evidence'
+import { BackLink } from '#/components/BackLink'
 import { Gate } from '#/components/Gate'
 import { PortalShell } from '#/components/Shells'
 import { Issues } from '#/components/Issues'
 import type { IssueArea, ReworkVisit } from '#/components/Issues'
 import { WorkPlanView } from '#/components/WorkPlan'
 import { Badge, ErrorNote, Loading, Section, Table } from '#/components/ui'
+import { useAuth } from '#/lib/auth'
 import { label, money, must, useLoad, when } from '#/lib/format'
+import { backFallback, portalFor } from '#/lib/portal'
 import { parseSchedule } from '#/lib/schedule'
 import { supabase } from '#/lib/supabase'
+import { useEnterprise } from '#/lib/useEnterprise'
 import { DAY_FULL, METHOD_LABEL, dayOf, parseLegend, parsePlan, workForDay } from '#/lib/workplan'
 import type { Day } from '#/lib/workplan'
 
@@ -30,6 +34,8 @@ function JobPage() {
 }
 
 function Job() {
+  const { memberships } = useAuth()
+  const enterprise = useEnterprise()
   const { jobId } = Route.useParams()
   const { data, error, reload } = useLoad(async () => {
     const db = supabase()
@@ -141,9 +147,7 @@ function Job() {
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <div>
-        <Link to="/" className="link-action text-sm font-medium text-primary">
-          ← Back
-        </Link>
+        <BackLink fallback={backFallback(portalFor(memberships.map((m) => m.role), enterprise !== null))} />
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="text-3xl">{when(job.scheduled_start)}</h1>
           <Badge value={job.status} />
