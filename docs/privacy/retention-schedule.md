@@ -26,7 +26,7 @@ Two kinds of rule: **clear** removes the sensitive fields of a record and keeps 
 | Data | Proposed period | What is needed |
 | --- | --- | --- |
 | Photo files, claim documents and brief source documents in storage | Photos 24 months; claim documents while valid then six years; brief sources 6 months | A server job with the service role that removes the files and then the rows that point at them |
-| Account data (`auth.users`, `profiles`, memberships) | While the account or relationship lasts, then erase on request | An erasure procedure that handles the audit trail honestly (pseudonymous ids remain for up to six years) |
+| Account data (`auth.users`, `profiles`, memberships) | While the account or relationship lasts, then erase on request | **Built:** Account → Ask for my account to be erased, carried out by Duly staff (see the DPIA, 2.6). Pseudonymous ids remain in the audit trail for up to six years |
 | Visit records, issues, quotes, contracts, work schedules and frozen monthly packs | Six years after the contract ends | A rule once contracts can be ended and archived |
 | Backups | Supabase's backup window | Document the window; deleted data may persist there until it rolls off ⚠ |
 
