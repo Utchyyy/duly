@@ -2586,6 +2586,10 @@ export type Database = {
         Args: { p_contract: string; p_weeks: number }
         Returns: number
       }
+      import_sites: {
+        Args: { p_org: string; p_rows: Json; p_dry_run?: boolean }
+        Returns: { line: number; ok: boolean; message: string }[]
+      }
       import_rota: {
         Args: { p_vendor: string; p_rows: Json; p_dry_run?: boolean }
         Returns: { line: number; ok: boolean; message: string }[]
