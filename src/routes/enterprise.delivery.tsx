@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { Empty } from '#/components/Shells'
+import { OverdueFocus } from '#/components/OverdueFocus'
 import { Badge, ErrorNote, Loading, Section } from '#/components/ui'
 import type { Database } from '#/lib/database.types'
 import { ATTENTION_LABEL, DELIVERY_RANGES, deliveryCounts, deliveryDates, deliveryText, openFor } from '#/lib/delivery'
@@ -91,6 +92,8 @@ function EnterpriseDelivery() {
         <Tile label="Open problems" value={data.issues.length} watch={data.issues.some((i) => i.breached)} note={`${data.issues.filter((i) => i.breached).length} past their response time`} />
         <Tile label="Visits in this period" value={data.board.length} />
       </div>
+
+      <OverdueFocus key={updated?.getTime()} enterpriseId={enterprise.id} to="/enterprise/focus" />
 
       {data.vendors.length === 0 ? (
         <Empty title="No vendors on your roster yet">Duly adds your vendors during onboarding. You then accept each one under Vendors.</Empty>

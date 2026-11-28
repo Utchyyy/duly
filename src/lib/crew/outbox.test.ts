@@ -24,7 +24,11 @@ function fakeSink(script: { upload?: (n: number) => void; exists?: (n: number) =
   const files = new Map<string, Blob>()
   const evidence: { storage_path: string; taken_at: string; lat: number | null; lng: number | null; area_id: string; plan_item_id?: string | null }[] = []
   const calls = { upload: 0, exists: 0, insert: 0, log: [] as string[] }
+  const focusFiles = new Map<string, Blob>()
+  const focusSet: { task_id: string; kind: string; path: string; taken_at: string }[] = []
   const sink: PhotoSink = {
+    async uploadFocus(path, blob) { calls.log.push(`focus-upload ${path}`); focusFiles.set(path, blob) },
+    async setFocusPhoto(row) { calls.log.push(`focus-set ${row.task_id} ${row.kind}`); focusSet.push(row) },
     async upload(path, blob) { calls.upload += 1; calls.log.push(`upload ${path}`); script.upload?.(calls.upload); files.set(path, blob) },
     async evidenceExists(path) { calls.exists += 1; script.exists?.(calls.exists); return evidence.some((e) => e.storage_path === path) },
     async insertEvidence(row) {
@@ -34,7 +38,7 @@ function fakeSink(script: { upload?: (n: number) => void; exists?: (n: number) =
       evidence.push(row)
     },
   }
-  return { sink, files, evidence, calls }
+  return { sink, files, evidence, calls, focusFiles, focusSet }
 }
 const network = () => { throw new SendError('network', 'Failed to fetch') }
 const refused = () => { throw new SendError('rejected', 'new row violates row-level security policy') }
@@ -249,4 +253,53 @@ test('a photo tagged to a cleaning area carries the tag; an untagged one carries
   await deliver(sink, photo(2) as unknown as OutboxEntry)
   assert.equal(evidence[0].plan_item_id, 'r3')
   assert.equal('plan_item_id' in evidence[1], false)
+})
+
+const focusPhoto = (n: number, over: Partial<NewPhoto> = {}): NewPhoto =>
+  photo(n, { areaId: 'focus', target: 'focus', taskId: 'task-1', kind: 'photo_before', path: `task-1/pre-170000000000${n}-before.jpg`, ...over })
+
+test('a focus photo goes to the focus bucket and is recorded on its task, not as visit evidence', async () => {
+  goOnline()
+  const { store, rows } = memoryStore(); const { sink, evidence, files, focusFiles, focusSet, calls } = fakeSink()
+  assert.equal(await submitPhoto({ store, sink, online: isOnline }, focusPhoto(1)), 'sent')
+  assert.equal(rows.size, 0); assert.equal(evidence.length, 0); assert.equal(files.size, 0); assert.equal(focusFiles.size, 1)
+  assert.deepEqual(calls.log, ['focus-upload task-1/pre-1700000000001-before.jpg', 'focus-set task-1 pre'])
+  assert.deepEqual(focusSet[0], { task_id: 'task-1', kind: 'pre', path: 'task-1/pre-1700000000001-before.jpg', taken_at: '2026-11-07T10:01:00.000Z' })
+})
+
+test('an after photo is recorded as the task\'s post photo', async () => {
+  goOnline()
+  const { store } = memoryStore(); const { sink, focusSet } = fakeSink()
+  await submitPhoto({ store, sink, online: isOnline }, focusPhoto(2, { kind: 'photo_after', path: 'task-1/post-1700000000002-after.jpg' }))
+  assert.equal(focusSet[0]!.kind, 'post')
+})
+
+test('offline: a focus photo waits on the phone with its task, then is sent once, with its original time', async () => {
+  goOffline()
+  const { store, rows } = memoryStore(); const { sink, focusSet, calls } = fakeSink()
+  assert.equal(await submitPhoto({ store, sink, online: isOnline }, focusPhoto(3)), 'queued')
+  assert.equal(calls.log.length, 0); assert.equal([...rows.values()][0]!.taskId, 'task-1')
+  goOnline()
+  const r = await flushOutbox({ store, sink, online: isOnline, userId: ME })
+  assert.equal(r.sent, 1); assert.equal(rows.size, 0); assert.equal(focusSet[0]!.taken_at, '2026-11-07T10:03:00.000Z')
+  const again = await flushOutbox({ store, sink, online: isOnline, userId: ME })
+  assert.equal(again.sent, 0); assert.equal(focusSet.length, 1)
+})
+
+test('a focus photo the server refuses (task already finished) is parked as failed, not retried forever', async () => {
+  goOnline()
+  const { store, rows } = memoryStore()
+  const { sink } = fakeSink()
+  const refusing: PhotoSink = { ...sink, setFocusPhoto: async () => refused() }
+  goOffline()
+  await submitPhoto({ store, sink: refusing, online: isOnline }, focusPhoto(4))
+  goOnline()
+  const r = await flushOutbox({ store, sink: refusing, online: isOnline, userId: ME })
+  assert.equal(r.failed, 1); assert.equal([...rows.values()][0]!.status, 'failed')
+})
+
+test('a focus photo with no task is refused rather than guessed', async () => {
+  goOnline()
+  const { store } = memoryStore(); const { sink } = fakeSink()
+  await assert.rejects(submitPhoto({ store, sink, online: isOnline }, focusPhoto(5, { taskId: undefined })), (e: unknown) => classifyError(e) === 'rejected')
 })

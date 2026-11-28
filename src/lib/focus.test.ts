@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { checkFocusPhoto, finishProblem, focusPhotoPath, isOverdue } from './focus.ts'
+import { checkFocusPhoto, finishProblem, focusPhotoPath, isOverdue, overdueText } from './focus.ts'
 
 test('photo paths have the shape the database wants', () => {
   const p = focusPhotoPath('abc', 'pre', 'My Photo (1).JPG', 1700000000000)
@@ -30,4 +30,11 @@ test('overdue only while open and with a time', () => {
 test('finishing needs the after photo', () => {
   assert.ok(finishProblem({ post_path: null }))
   assert.equal(finishProblem({ post_path: 'a/post-1.jpg' }), null)
+})
+
+test('overdue wording', () => {
+  assert.equal(overdueText(0), 'Overdue by less than an hour')
+  assert.equal(overdueText(1), 'Overdue by 1 hour')
+  assert.equal(overdueText(5), 'Overdue by 5 hours')
+  assert.equal(overdueText(72), 'Overdue by 3 days')
 })

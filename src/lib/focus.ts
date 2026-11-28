@@ -33,3 +33,10 @@ export function isOverdue(task: { status: string; due_by: string | null }, now =
 export function finishProblem(task: { post_path: string | null }): string | null {
   return task.post_path ? null : 'Take the after photo first.'
 }
+
+/** How long a task has been overdue, in plain words. The database works out the hours. */
+export function overdueText(hours: number): string {
+  if (hours < 1) return 'Overdue by less than an hour'
+  if (hours < 48) return `Overdue by ${hours} hour${hours === 1 ? '' : 's'}`
+  return `Overdue by ${Math.floor(hours / 24)} days`
+}

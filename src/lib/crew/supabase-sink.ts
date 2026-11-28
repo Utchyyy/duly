@@ -21,6 +21,26 @@ export function supabaseSink(db: Duly): PhotoSink {
         fail(error)
       }
     },
+    async uploadFocus(path, blob, mime) {
+      try {
+        const { error } = await db.storage.from('focus-evidence').upload(path, blob, { contentType: mime || 'image/jpeg' })
+        if (!error) return
+        if (/already exists|duplicate/i.test(error.message) || String((error as { statusCode?: unknown }).statusCode) === '409') return
+        fail(error)
+      } catch (error) {
+        if (error instanceof SendError) throw error
+        fail(error)
+      }
+    },
+    async setFocusPhoto(row) {
+      try {
+        const { error } = await db.rpc('set_focus_photo', { p_task: row.task_id, p_kind: row.kind, p_path: row.path, p_taken_at: row.taken_at })
+        if (error) fail(error)
+      } catch (error) {
+        if (error instanceof SendError) throw error
+        fail(error)
+      }
+    },
     async evidenceExists(path) {
       try {
         const { data, error } = await db.from('evidence').select('id').eq('storage_path', path).limit(1)
