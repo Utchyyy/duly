@@ -806,6 +806,21 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      erasure_requests: {
+        Row: {
+          id: string
+          user_id: string | null
+          email: string | null
+          status: string
+          requested_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       rota_slots: {
         Row: {
           id: string
@@ -838,7 +853,7 @@ export type Database = {
           id: string
           job_id: string | null
           kind: Database["public"]["Enums"]["issue_kind"]
-          raised_by: string
+          raised_by: string | null
           resolution: string | null
           resolved_at: string | null
           site_id: string | null
@@ -853,7 +868,7 @@ export type Database = {
           id?: string
           job_id?: string | null
           kind: Database["public"]["Enums"]["issue_kind"]
-          raised_by?: string
+          raised_by?: string | null
           resolution?: string | null
           resolved_at?: string | null
           site_id?: string | null
@@ -2585,6 +2600,30 @@ export type Database = {
       set_contract_rolling: {
         Args: { p_contract: string; p_weeks: number }
         Returns: number
+      }
+      my_data_export: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      request_erasure: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      withdraw_erasure_request: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      admin_erasure_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: { id: string; email: string | null; status: string; requested_at: string; decided_at: string | null; decision_note: string | null; has_account: boolean; blocker: string | null }[]
+      }
+      admin_complete_erasure: {
+        Args: { p_request: string }
+        Returns: undefined
+      }
+      admin_decline_erasure: {
+        Args: { p_request: string; p_reason: string }
+        Returns: undefined
       }
       import_sites: {
         Args: { p_org: string; p_rows: Json; p_dry_run?: boolean }

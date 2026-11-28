@@ -25,7 +25,7 @@ type IssueRow = {
   status: string
   resolution: string | null
   created_at: string
-  raised_by: string
+  raised_by: string | null
   plan_label?: string | null
 }
 

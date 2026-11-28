@@ -45,6 +45,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: 'Organisations and people', to: '/admin/people' },
   { label: 'Markets and policies', to: '/admin/policies' },
   { label: 'Data retention', to: '/admin/retention' },
+  { label: 'Erasure requests', to: '/admin/erasure' },
   { label: 'Feature switches', to: '/admin/features' },
 ]
 

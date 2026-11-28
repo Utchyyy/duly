@@ -17,9 +17,11 @@ import { Route as ClientRouteImport } from './routes/client'
 import { Route as CrewRouteImport } from './routes/crew'
 import { Route as EnterpriseRouteImport } from './routes/enterprise'
 import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProRouteImport } from './routes/pro'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminEnterprisesRouteImport } from './routes/admin.enterprises'
+import { Route as AdminErasureRouteImport } from './routes/admin.erasure'
 import { Route as AdminFeaturesRouteImport } from './routes/admin.features'
 import { Route as AdminIssuesRouteImport } from './routes/admin.issues'
 import { Route as AdminOperationsRouteImport } from './routes/admin.operations'
@@ -102,6 +104,11 @@ const NotificationsRoute = NotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProRoute = ProRouteImport.update({
   id: '/pro',
   path: '/pro',
@@ -115,6 +122,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminEnterprisesRoute = AdminEnterprisesRouteImport.update({
   id: '/enterprises',
   path: '/enterprises',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminErasureRoute = AdminErasureRouteImport.update({
+  id: '/erasure',
+  path: '/erasure',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminFeaturesRoute = AdminFeaturesRouteImport.update({
@@ -332,8 +344,10 @@ export interface FileRoutesByFullPath {
   '/crew': typeof CrewRouteWithChildren
   '/enterprise': typeof EnterpriseRouteWithChildren
   '/notifications': typeof NotificationsRoute
+  '/privacy': typeof PrivacyRoute
   '/pro': typeof ProRouteWithChildren
   '/admin/enterprises': typeof AdminEnterprisesRoute
+  '/admin/erasure': typeof AdminErasureRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/issues': typeof AdminIssuesRoute
   '/admin/operations': typeof AdminOperationsRoute
@@ -382,7 +396,9 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/business': typeof BusinessRoute
   '/notifications': typeof NotificationsRoute
+  '/privacy': typeof PrivacyRoute
   '/admin/enterprises': typeof AdminEnterprisesRoute
+  '/admin/erasure': typeof AdminErasureRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/issues': typeof AdminIssuesRoute
   '/admin/operations': typeof AdminOperationsRoute
@@ -436,8 +452,10 @@ export interface FileRoutesById {
   '/crew': typeof CrewRouteWithChildren
   '/enterprise': typeof EnterpriseRouteWithChildren
   '/notifications': typeof NotificationsRoute
+  '/privacy': typeof PrivacyRoute
   '/pro': typeof ProRouteWithChildren
   '/admin/enterprises': typeof AdminEnterprisesRoute
+  '/admin/erasure': typeof AdminErasureRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/issues': typeof AdminIssuesRoute
   '/admin/operations': typeof AdminOperationsRoute
@@ -492,8 +510,10 @@ export interface FileRouteTypes {
     | '/crew'
     | '/enterprise'
     | '/notifications'
+    | '/privacy'
     | '/pro'
     | '/admin/enterprises'
+    | '/admin/erasure'
     | '/admin/features'
     | '/admin/issues'
     | '/admin/operations'
@@ -542,7 +562,9 @@ export interface FileRouteTypes {
     | '/account'
     | '/business'
     | '/notifications'
+    | '/privacy'
     | '/admin/enterprises'
+    | '/admin/erasure'
     | '/admin/features'
     | '/admin/issues'
     | '/admin/operations'
@@ -595,8 +617,10 @@ export interface FileRouteTypes {
     | '/crew'
     | '/enterprise'
     | '/notifications'
+    | '/privacy'
     | '/pro'
     | '/admin/enterprises'
+    | '/admin/erasure'
     | '/admin/features'
     | '/admin/issues'
     | '/admin/operations'
@@ -650,6 +674,7 @@ export interface RootRouteChildren {
   CrewRoute: typeof CrewRouteWithChildren
   EnterpriseRoute: typeof EnterpriseRouteWithChildren
   NotificationsRoute: typeof NotificationsRoute
+  PrivacyRoute: typeof PrivacyRoute
   ProRoute: typeof ProRouteWithChildren
   BriefsBriefIdRoute: typeof BriefsBriefIdRoute
   DraftsItemIdRoute: typeof DraftsItemIdRoute
@@ -717,6 +742,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pro': {
       id: '/pro'
       path: '/pro'
@@ -736,6 +768,13 @@ declare module '@tanstack/react-router' {
       path: '/enterprises'
       fullPath: '/admin/enterprises'
       preLoaderRoute: typeof AdminEnterprisesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/erasure': {
+      id: '/admin/erasure'
+      path: '/erasure'
+      fullPath: '/admin/erasure'
+      preLoaderRoute: typeof AdminErasureRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/features': {
@@ -1030,6 +1069,7 @@ declare module '@tanstack/react-router' {
 
 interface AdminRouteChildren {
   AdminEnterprisesRoute: typeof AdminEnterprisesRoute
+  AdminErasureRoute: typeof AdminErasureRoute
   AdminFeaturesRoute: typeof AdminFeaturesRoute
   AdminIssuesRoute: typeof AdminIssuesRoute
   AdminOperationsRoute: typeof AdminOperationsRoute
@@ -1046,6 +1086,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminEnterprisesRoute: AdminEnterprisesRoute,
+  AdminErasureRoute: AdminErasureRoute,
   AdminFeaturesRoute: AdminFeaturesRoute,
   AdminIssuesRoute: AdminIssuesRoute,
   AdminOperationsRoute: AdminOperationsRoute,
@@ -1154,6 +1195,7 @@ const rootRouteChildren: RootRouteChildren = {
   CrewRoute: CrewRouteWithChildren,
   EnterpriseRoute: EnterpriseRouteWithChildren,
   NotificationsRoute: NotificationsRoute,
+  PrivacyRoute: PrivacyRoute,
   ProRoute: ProRouteWithChildren,
   BriefsBriefIdRoute: BriefsBriefIdRoute,
   DraftsItemIdRoute: DraftsItemIdRoute,
