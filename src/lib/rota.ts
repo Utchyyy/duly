@@ -90,3 +90,32 @@ export function slotsByDay<T extends { weekday: string }>(slots: T[]): Record<We
 export function rollingText(weeks: number): string {
   return weeks <= 0 ? 'Not rolling: visits are only booked when someone books them.' : `Rolling: kept booked ${weeks} week${weeks === 1 ? '' : 's'} ahead, topped up every night.`
 }
+
+/** A reason leave cannot be saved, or null. The database checks again. */
+export function leaveProblem(from: string, to: string): string | null {
+  if (!from || !to) return 'Choose the first and last day of the leave.'
+  if (to < from) return 'The last day cannot be before the first.'
+  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000
+  if (days > 365) return 'Leave can be at most a year at a time.'
+  return null
+}
+
+const fmt = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+/** "Mon 7 Dec" for one day, "Mon 7 Dec to Fri 11 Dec" for a run. */
+export function leaveText(from: string, to: string): string {
+  return from === to ? fmt(from) : `${fmt(from)} to ${fmt(to)}`
+}
+
+/** What adding leave did to the visits, in words. */
+export function leaveResultText(visits: number): string {
+  return visits === 0 ? 'Leave saved. No visits needed changing.' : `Leave saved. ${visits} visit${visits === 1 ? '' : 's'} now ${visits === 1 ? 'needs' : 'need'} a cleaner: see Dispatch.`
+}
+
+/** The weekdays left once one is switched on or off, in week order. */
+export function toggleDay(days: string[], day: Weekday): Weekday[] {
+  const next = new Set(days)
+  if (next.has(day)) next.delete(day)
+  else next.add(day)
+  return WEEKDAYS.filter((d) => next.has(d))
+}

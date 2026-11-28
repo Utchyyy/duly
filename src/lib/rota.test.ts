@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseCsv, rollingText, rotaRowsFromCsv, rotaTemplate, slotsByDay } from './rota.ts'
+import { leaveProblem, leaveResultText, leaveText, parseCsv, rollingText, rotaRowsFromCsv, rotaTemplate, slotsByDay, toggleDay } from './rota.ts'
 
 test('csv cells: quotes, doubled quotes, commas inside quotes, CRLF, BOM', () => {
   assert.deepEqual(parseCsv('a,b\r\n"x, y","say ""hi"""\r\n'), [['a', 'b'], ['x, y', 'say "hi"']])
@@ -48,4 +48,27 @@ test('rolling in words', () => {
   assert.match(rollingText(0), /Not rolling/)
   assert.match(rollingText(1), /1 week ahead/)
   assert.match(rollingText(4), /4 weeks ahead/)
+})
+
+test('leave is checked before it is sent', () => {
+  assert.equal(leaveProblem('2026-12-07', '2026-12-11'), null)
+  assert.equal(leaveProblem('2026-12-07', '2026-12-07'), null)
+  assert.match(leaveProblem('', '2026-12-07')!, /first and last/)
+  assert.match(leaveProblem('2026-12-11', '2026-12-07')!, /cannot be before/)
+  assert.match(leaveProblem('2026-01-01', '2027-01-03')!, /at most a year/)
+  assert.equal(leaveProblem('2026-01-01', '2027-01-01'), null)
+})
+
+test('leave and what it did, in words', () => {
+  assert.equal(leaveText('2026-12-07', '2026-12-07'), 'Mon 7 Dec')
+  assert.equal(leaveText('2026-12-07', '2026-12-11'), 'Mon 7 Dec to Fri 11 Dec')
+  assert.match(leaveResultText(0), /No visits needed changing/)
+  assert.match(leaveResultText(1), /1 visit now needs a cleaner/)
+  assert.match(leaveResultText(3), /3 visits now need a cleaner/)
+})
+
+test('switching a weekday on or off keeps week order', () => {
+  assert.deepEqual(toggleDay(['wed', 'mon'], 'tue'), ['mon', 'tue', 'wed'])
+  assert.deepEqual(toggleDay(['mon', 'tue'], 'mon'), ['tue'])
+  assert.deepEqual(toggleDay([], 'sun'), ['sun'])
 })

@@ -781,6 +781,31 @@ export type Database = {
           },
         ]
       }
+      crew_leave: {
+        Row: {
+          id: string
+          vendor_org_id: string
+          user_id: string
+          starts_on: string
+          ends_on: string
+          note: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      crew_unavailable_days: {
+        Row: {
+          vendor_org_id: string
+          user_id: string
+          weekday: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       rota_slots: {
         Row: {
           id: string
@@ -2532,6 +2557,18 @@ export type Database = {
           hours_overdue: number
           raised_by_side: string
         }[]
+      }
+      set_unavailable_days: {
+        Args: { p_vendor: string; p_user: string; p_days: string[] }
+        Returns: undefined
+      }
+      add_crew_leave: {
+        Args: { p_vendor: string; p_user: string; p_from: string; p_to: string; p_note?: string }
+        Returns: number
+      }
+      remove_crew_leave: {
+        Args: { p_leave: string }
+        Returns: undefined
       }
       set_rota_slot: {
         Args: { p_contract: string; p_user: string; p_weekday: string; p_role?: string }
