@@ -6,6 +6,8 @@ declare
 begin
   f := tests.book_job('enterprise', array['mon','tue','wed','thu','fri','sat','sun'], '09:00');
   job := (f ->> 'job')::uuid; ent := (f ->> 'buyer_org')::uuid; vend := (f ->> 'vendor_org')::uuid; vendor_u := (f ->> 'vendor')::uuid; owner := (f ->> 'buyer')::uuid;
+  -- The suite shares one database, so start from no audits (earlier tests record some for the same vendor).
+  delete from public.quality_audits;
   perform tests.crew_completes(f); perform tests.buyer_approves(f);
   update public.jobs set scheduled_start = (m + 3)::timestamptz + interval '10 hours', scheduled_end = (m + 3)::timestamptz + interval '12 hours' where id = job;
   select min(item_id), max(item_id) into a1, a3 from private.job_planned_rows(job);
@@ -60,4 +62,5 @@ begin
   select * into r from private.sla_pack_rows(ent, m) where is_vendor_total;
   perform tests.eq(r.audit_score, 50.0::numeric, 'a later redo changes the live figure');
   perform tests.eq((select (pack -> 0 ->> 'audit_score')::numeric from public.enterprise_sla_snapshots where enterprise_org_id = ent and month = m), 100.0::numeric, 'but not the frozen one');
+  update public.policies set ranking_weights = ranking_weights - 'audit';
 end $$;
