@@ -1816,6 +1816,7 @@ export type Database = {
       }
       vendor_scores: {
         Row: {
+          audit_score_rate: number | null
           computed_at: string
           dispute_rate: number | null
           jobs_completed: number
@@ -1828,6 +1829,7 @@ export type Database = {
           standards_met_rate: number | null
         }
         Insert: {
+          audit_score_rate?: number | null
           computed_at?: string
           dispute_rate?: number | null
           jobs_completed?: number
@@ -1840,6 +1842,7 @@ export type Database = {
           standards_met_rate?: number | null
         }
         Update: {
+          audit_score_rate?: number | null
           computed_at?: string
           dispute_rate?: number | null
           jobs_completed?: number
@@ -2379,6 +2382,8 @@ export type Database = {
           on_time_met: boolean | null
           evidenced_met: boolean | null
           complaints_met: boolean | null
+          audited_visits: number
+          audit_score: number | null
         }[]
       }
       enterprise_sla_exceptions: {
