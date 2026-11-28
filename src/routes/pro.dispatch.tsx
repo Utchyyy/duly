@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { AssignCrew } from '#/components/AssignCrew'
+import { OverdueFocus } from '#/components/OverdueFocus'
 import type { CrewMember } from '#/components/AssignCrew'
 import { Empty } from '#/components/Shells'
 import { Badge, ErrorNote, Loading, Section } from '#/components/ui'
@@ -86,6 +87,8 @@ function ProDispatch() {
         <Tile label="Visits in this period" value={data.board.length} note={`${data.board.filter((v) => v.awaiting_client).length} waiting for the client to check`} />
         <Tile label="Cleaners on a visit now" value={onVisit} note={`${data.crew.length} on your crew`} />
       </div>
+
+      <OverdueFocus key={updated?.getTime()} vendorId={vendor.id} to="/pro/focus" />
 
       {data.board.length === 0 ? (
         <Empty title="No visits in this period">When a client accepts a quote, or you book rework visits, they appear here.</Empty>

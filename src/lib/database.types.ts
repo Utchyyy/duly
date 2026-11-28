@@ -2488,6 +2488,20 @@ export type Database = {
         Args: { p_task: string; p_job?: string }
         Returns: undefined
       }
+      overdue_focus_tasks: {
+        Args: { p_vendor?: string; p_enterprise?: string }
+        Returns: {
+          task_id: string
+          site_name: string
+          vendor_name: string
+          area_name: string | null
+          body: string
+          urgency: string
+          due_by: string
+          hours_overdue: number
+          raised_by_side: string
+        }[]
+      }
       record_quality_audit: {
         Args: { p_job: string; p_items: Json; p_note?: string }
         Returns: string
