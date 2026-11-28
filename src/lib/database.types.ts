@@ -2435,6 +2435,10 @@ export type Database = {
           complaints_met: boolean | null
           audited_visits: number
           audit_score: number | null
+          focus_asked: number
+          focus_done: number
+          focus_on_time: number
+          focus_overdue: number
         }[]
       }
       enterprise_sla_exceptions: {
