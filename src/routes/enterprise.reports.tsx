@@ -216,6 +216,9 @@ function Figures({ row, strong }: { row: PackRow; strong?: boolean }) {
         <Fig term="Missed" value={String(row.missed_visits)} watch={row.missed_visits > 0} />
         <Fig term="Complaints" value={String(row.complaints)} note={row.complaints_per_100 == null ? undefined : `${row.complaints_per_100} per 100 visits`} watch={row.open_complaints > 0} />
         <Fig term="Past response time" value={String(row.sla_breaches)} watch={row.sla_breaches > 0} />
+        {row.audited_visits !== undefined && (
+          <Fig term="Quality audit score" value={row.audited_visits > 0 && row.audit_score != null ? `${Math.round(row.audit_score)}%` : '–'} note={`${row.audited_visits} visit${row.audited_visits === 1 ? '' : 's'} audited`} />
+        )}
       </dl>
       <p className="flex flex-wrap gap-2">
         <Result met={row.on_time_met} text={`on time (${pct(row.on_time_target)} wanted)`} />
