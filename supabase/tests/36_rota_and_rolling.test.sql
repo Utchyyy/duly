@@ -78,6 +78,20 @@ begin
                    'visits rolled in later on that weekday get the cleaner automatically');
   perform tests.eq((select count(*) from public.job_assignments a join public.jobs j on j.id = a.job_id where a.user_id = crew2 and j.contract_id = contract and private.job_weekday(j.id) <> wd), 0::bigint, 'still none on other days');
 
+  -- The cleaner is told about each visit the rota put them on: once for each, linking to it, with nothing private in it.
+  perform tests.ok((select count(*) from public.job_assignments where user_id = crew2) >= 4, 'the rota put the cleaner on several visits');
+  perform tests.eq((select count(*) from public.job_assignments a
+                     where (select count(*) from public.notifications n where n.user_id = crew2 and n.event = 'job_assigned' and n.link = '/crew/' || a.job_id) = 1 and a.user_id = crew2),
+                   (select count(*) from public.job_assignments where user_id = crew2),
+                   'every visit the rota put them on has exactly one "you have a clean" note, linking to its job sheet');
+  perform tests.eq((select count(*) from (select link from public.notifications where user_id = crew2 and event = 'job_assigned' group by link having count(*) > 1) d), 0::bigint, 'and no visit has two');
+  perform tests.ok((select bool_and(body like 'You are on the clean %' and body not like '%£%' and body !~ '[A-Z]{1,2}[0-9][0-9A-Z]? ?[0-9][A-Z]{2}') from public.notifications where user_id = crew2 and event = 'job_assigned'), 'saying when, and carrying no money or address');
+  perform tests.ok((select bool_and(category = 'jobs' and title = 'You have a clean to do') from public.notifications where user_id = crew2 and event = 'job_assigned'), 'in the jobs category with a plain title');
+  perform tests.eq((select count(*) from public.notifications where user_id = crew and event = 'job_assigned' and link <> '/crew/' || (select id from public.jobs where id = job)), 0::bigint, 'and a cleaner not on the rota is told nothing about the rota''s visits');
+  before_n := (select count(*) from public.notifications where user_id = crew2 and event = 'job_assigned');
+  perform private.roll_visits();
+  perform tests.eq((select count(*) from public.notifications where user_id = crew2 and event = 'job_assigned'), before_n, 'rolling again tells them nothing twice');
+
   -- Who reads the rota.
   perform tests.as_user(crew2); perform tests.eq((select count(*) from public.rota_slots), 1::bigint, 'a cleaner reads their own slots');
   perform tests.as_user(crew); perform tests.eq((select count(*) from public.rota_slots), 0::bigint, 'not another cleaner''s');
