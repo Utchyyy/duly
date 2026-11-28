@@ -34,7 +34,9 @@ function Inbox() {
       await supabase()
         .from('notifications')
         .select('id, title, body, link, category, created_at, read_at')
+        // Notes made in the same second (rolling a rota books many at once) tie on time: the id keeps their order the same every time.
         .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
         .limit(100),
     )
   }, [])
