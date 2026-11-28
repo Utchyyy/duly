@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { useCrewOutbox } from '#/components/CrewDevice'
 import { PhotoStrip, useSignedUrls } from '#/components/Evidence'
 import type { EvidenceRow } from '#/components/Evidence'
+import { FocusTasks } from '#/components/FocusTasks'
 import { Badge, ErrorNote, Loading } from '#/components/ui'
 import { useAuth } from '#/lib/auth'
 import { friendlyError } from '#/lib/crew/outbox'
@@ -22,7 +23,7 @@ function JobSheet() {
     const job = must(
       await db
         .from('jobs')
-        .select('id, status, scheduled_start, scheduled_end, brief_id, brief_version, quote_id, rework_of_issue, site:sites(name, address_line1, town, postcode, access_notes)')
+        .select('id, status, site_id, vendor_org_id, scheduled_start, scheduled_end, brief_id, brief_version, quote_id, rework_of_issue, site:sites(name, address_line1, town, postcode, access_notes)')
         .eq('id', jobId)
         .single(),
     )
@@ -239,6 +240,12 @@ function JobSheet() {
             />
           ))}
         </>
+      )}
+
+      {!data.rework && (working || !beforeStart) && (
+        <section className="space-y-2" aria-label="Focus tasks">
+          <FocusTasks mode="crew" scope={{ siteId: job.site_id, vendorId: job.vendor_org_id }} jobId={jobId} />
+        </section>
       )}
 
       {working && (

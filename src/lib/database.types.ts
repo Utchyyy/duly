@@ -738,6 +738,46 @@ export type Database = {
           },
         ]
       }
+      focus_tasks: {
+        Row: {
+          id: string
+          site_id: string
+          vendor_org_id: string
+          area_name: string | null
+          body: string
+          urgency: string
+          due_by: string | null
+          status: string
+          raised_by: string | null
+          raised_by_side: string
+          created_at: string
+          pre_path: string | null
+          pre_taken_at: string | null
+          post_path: string | null
+          post_taken_at: string | null
+          job_id: string | null
+          done_at: string | null
+          done_by: string | null
+        }
+        Insert: never
+        Update: never
+        Relationships: [
+          {
+            foreignKeyName: "focus_tasks_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "focus_tasks_vendor_org_id_fkey"
+            columns: ["vendor_org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       issues: {
         Row: {
           plan_item_id: string | null
@@ -2430,6 +2470,22 @@ export type Database = {
       }
       review_rework: {
         Args: { p_job: string; p_accepted: boolean; p_note?: string }
+        Returns: undefined
+      }
+      raise_focus_task: {
+        Args: { p_site: string; p_vendor: string; p_body: string; p_area?: string; p_urgency?: string; p_due?: string }
+        Returns: string
+      }
+      cancel_focus_task: {
+        Args: { p_task: string }
+        Returns: undefined
+      }
+      set_focus_photo: {
+        Args: { p_task: string; p_kind: string; p_path: string; p_taken_at?: string }
+        Returns: undefined
+      }
+      complete_focus_task: {
+        Args: { p_task: string; p_job?: string }
         Returns: undefined
       }
       record_quality_audit: {

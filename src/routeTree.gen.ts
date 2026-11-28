@@ -37,6 +37,7 @@ import { Route as DraftsItemIdRouteImport } from './routes/drafts.$itemId'
 import { Route as DraftsNewRouteImport } from './routes/drafts.new'
 import { Route as EnterpriseIndexRouteImport } from './routes/enterprise.index'
 import { Route as EnterpriseDeliveryRouteImport } from './routes/enterprise.delivery'
+import { Route as EnterpriseFocusRouteImport } from './routes/enterprise.focus'
 import { Route as EnterpriseQualityRouteImport } from './routes/enterprise.quality'
 import { Route as EnterpriseReportsRouteImport } from './routes/enterprise.reports'
 import { Route as EnterpriseSitesRouteImport } from './routes/enterprise.sites'
@@ -44,6 +45,7 @@ import { Route as EnterpriseVendorsRouteImport } from './routes/enterprise.vendo
 import { Route as JobsJobIdRouteImport } from './routes/jobs.$jobId'
 import { Route as ProIndexRouteImport } from './routes/pro.index'
 import { Route as ProDispatchRouteImport } from './routes/pro.dispatch'
+import { Route as ProFocusRouteImport } from './routes/pro.focus'
 import { Route as ProJobsRouteImport } from './routes/pro.jobs'
 import { Route as ProPayoutsRouteImport } from './routes/pro.payouts'
 import { Route as ProPerformanceRouteImport } from './routes/pro.performance'
@@ -199,6 +201,11 @@ const EnterpriseDeliveryRoute = EnterpriseDeliveryRouteImport.update({
   path: '/delivery',
   getParentRoute: () => EnterpriseRoute,
 } as any)
+const EnterpriseFocusRoute = EnterpriseFocusRouteImport.update({
+  id: '/focus',
+  path: '/focus',
+  getParentRoute: () => EnterpriseRoute,
+} as any)
 const EnterpriseQualityRoute = EnterpriseQualityRouteImport.update({
   id: '/quality',
   path: '/quality',
@@ -232,6 +239,11 @@ const ProIndexRoute = ProIndexRouteImport.update({
 const ProDispatchRoute = ProDispatchRouteImport.update({
   id: '/dispatch',
   path: '/dispatch',
+  getParentRoute: () => ProRoute,
+} as any)
+const ProFocusRoute = ProFocusRouteImport.update({
+  id: '/focus',
+  path: '/focus',
   getParentRoute: () => ProRoute,
 } as any)
 const ProJobsRoute = ProJobsRouteImport.update({
@@ -330,12 +342,14 @@ export interface FileRoutesByFullPath {
   '/drafts/$itemId': typeof DraftsItemIdRoute
   '/drafts/new': typeof DraftsNewRoute
   '/enterprise/delivery': typeof EnterpriseDeliveryRoute
+  '/enterprise/focus': typeof EnterpriseFocusRoute
   '/enterprise/quality': typeof EnterpriseQualityRoute
   '/enterprise/reports': typeof EnterpriseReportsRoute
   '/enterprise/sites': typeof EnterpriseSitesRoute
   '/enterprise/vendors': typeof EnterpriseVendorsRoute
   '/jobs/$jobId': typeof JobsJobIdRoute
   '/pro/dispatch': typeof ProDispatchRoute
+  '/pro/focus': typeof ProFocusRoute
   '/pro/jobs': typeof ProJobsRoute
   '/pro/payouts': typeof ProPayoutsRoute
   '/pro/performance': typeof ProPerformanceRoute
@@ -376,12 +390,14 @@ export interface FileRoutesByTo {
   '/drafts/$itemId': typeof DraftsItemIdRoute
   '/drafts/new': typeof DraftsNewRoute
   '/enterprise/delivery': typeof EnterpriseDeliveryRoute
+  '/enterprise/focus': typeof EnterpriseFocusRoute
   '/enterprise/quality': typeof EnterpriseQualityRoute
   '/enterprise/reports': typeof EnterpriseReportsRoute
   '/enterprise/sites': typeof EnterpriseSitesRoute
   '/enterprise/vendors': typeof EnterpriseVendorsRoute
   '/jobs/$jobId': typeof JobsJobIdRoute
   '/pro/dispatch': typeof ProDispatchRoute
+  '/pro/focus': typeof ProFocusRoute
   '/pro/jobs': typeof ProJobsRoute
   '/pro/payouts': typeof ProPayoutsRoute
   '/pro/performance': typeof ProPerformanceRoute
@@ -428,12 +444,14 @@ export interface FileRoutesById {
   '/drafts/$itemId': typeof DraftsItemIdRoute
   '/drafts/new': typeof DraftsNewRoute
   '/enterprise/delivery': typeof EnterpriseDeliveryRoute
+  '/enterprise/focus': typeof EnterpriseFocusRoute
   '/enterprise/quality': typeof EnterpriseQualityRoute
   '/enterprise/reports': typeof EnterpriseReportsRoute
   '/enterprise/sites': typeof EnterpriseSitesRoute
   '/enterprise/vendors': typeof EnterpriseVendorsRoute
   '/jobs/$jobId': typeof JobsJobIdRoute
   '/pro/dispatch': typeof ProDispatchRoute
+  '/pro/focus': typeof ProFocusRoute
   '/pro/jobs': typeof ProJobsRoute
   '/pro/payouts': typeof ProPayoutsRoute
   '/pro/performance': typeof ProPerformanceRoute
@@ -481,12 +499,14 @@ export interface FileRouteTypes {
     | '/drafts/$itemId'
     | '/drafts/new'
     | '/enterprise/delivery'
+    | '/enterprise/focus'
     | '/enterprise/quality'
     | '/enterprise/reports'
     | '/enterprise/sites'
     | '/enterprise/vendors'
     | '/jobs/$jobId'
     | '/pro/dispatch'
+    | '/pro/focus'
     | '/pro/jobs'
     | '/pro/payouts'
     | '/pro/performance'
@@ -527,12 +547,14 @@ export interface FileRouteTypes {
     | '/drafts/$itemId'
     | '/drafts/new'
     | '/enterprise/delivery'
+    | '/enterprise/focus'
     | '/enterprise/quality'
     | '/enterprise/reports'
     | '/enterprise/sites'
     | '/enterprise/vendors'
     | '/jobs/$jobId'
     | '/pro/dispatch'
+    | '/pro/focus'
     | '/pro/jobs'
     | '/pro/payouts'
     | '/pro/performance'
@@ -578,12 +600,14 @@ export interface FileRouteTypes {
     | '/drafts/$itemId'
     | '/drafts/new'
     | '/enterprise/delivery'
+    | '/enterprise/focus'
     | '/enterprise/quality'
     | '/enterprise/reports'
     | '/enterprise/sites'
     | '/enterprise/vendors'
     | '/jobs/$jobId'
     | '/pro/dispatch'
+    | '/pro/focus'
     | '/pro/jobs'
     | '/pro/payouts'
     | '/pro/performance'
@@ -821,6 +845,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EnterpriseDeliveryRouteImport
       parentRoute: typeof EnterpriseRoute
     }
+    '/enterprise/focus': {
+      id: '/enterprise/focus'
+      path: '/focus'
+      fullPath: '/enterprise/focus'
+      preLoaderRoute: typeof EnterpriseFocusRouteImport
+      parentRoute: typeof EnterpriseRoute
+    }
     '/enterprise/quality': {
       id: '/enterprise/quality'
       path: '/quality'
@@ -868,6 +899,13 @@ declare module '@tanstack/react-router' {
       path: '/dispatch'
       fullPath: '/pro/dispatch'
       preLoaderRoute: typeof ProDispatchRouteImport
+      parentRoute: typeof ProRoute
+    }
+    '/pro/focus': {
+      id: '/pro/focus'
+      path: '/focus'
+      fullPath: '/pro/focus'
+      preLoaderRoute: typeof ProFocusRouteImport
       parentRoute: typeof ProRoute
     }
     '/pro/jobs': {
@@ -1030,6 +1068,7 @@ const CrewRouteWithChildren = CrewRoute._addFileChildren(CrewRouteChildren)
 
 interface EnterpriseRouteChildren {
   EnterpriseDeliveryRoute: typeof EnterpriseDeliveryRoute
+  EnterpriseFocusRoute: typeof EnterpriseFocusRoute
   EnterpriseQualityRoute: typeof EnterpriseQualityRoute
   EnterpriseReportsRoute: typeof EnterpriseReportsRoute
   EnterpriseSitesRoute: typeof EnterpriseSitesRoute
@@ -1039,6 +1078,7 @@ interface EnterpriseRouteChildren {
 
 const EnterpriseRouteChildren: EnterpriseRouteChildren = {
   EnterpriseDeliveryRoute: EnterpriseDeliveryRoute,
+  EnterpriseFocusRoute: EnterpriseFocusRoute,
   EnterpriseQualityRoute: EnterpriseQualityRoute,
   EnterpriseReportsRoute: EnterpriseReportsRoute,
   EnterpriseSitesRoute: EnterpriseSitesRoute,
@@ -1052,6 +1092,7 @@ const EnterpriseRouteWithChildren = EnterpriseRoute._addFileChildren(
 
 interface ProRouteChildren {
   ProDispatchRoute: typeof ProDispatchRoute
+  ProFocusRoute: typeof ProFocusRoute
   ProJobsRoute: typeof ProJobsRoute
   ProPayoutsRoute: typeof ProPayoutsRoute
   ProPerformanceRoute: typeof ProPerformanceRoute
@@ -1067,6 +1108,7 @@ interface ProRouteChildren {
 
 const ProRouteChildren: ProRouteChildren = {
   ProDispatchRoute: ProDispatchRoute,
+  ProFocusRoute: ProFocusRoute,
   ProJobsRoute: ProJobsRoute,
   ProPayoutsRoute: ProPayoutsRoute,
   ProPerformanceRoute: ProPerformanceRoute,
