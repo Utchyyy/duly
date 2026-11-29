@@ -40,7 +40,7 @@ An **Enterprise** (a buyer such as a soft-FM provider or multi-site organisation
 | Login identity (email, name, phone) | `auth.users`, `profiles` | The person; their organisation's staff where needed; Duly | Run the account, send notifications | While the account lasts; erased on request: the person asks on their Account page and Duly staff carry it out (Admin → Erasure requests), see 2.6 |
 | Roles and access | `memberships`, `site_access` | Organisation admins; Duly | Control who sees what | While the relationship lasts |
 | Check-in and check-out events with location | `job_events` | Parties to the job; the screens shown to Enterprises and Clients do not name the cleaner | Prove a visit was attended on site | Coordinates cleared after 13 months; time and on-site result kept |
-| Photos with location | `evidence` rows; files in the private `evidence` bucket | Parties to the job | The record of the work | Coordinates cleared after 13 months; files kept as long as an Enterprise may need them (proposed 24 months) ⚠ file removal not built |
+| Photos with location | `evidence` rows; files in the private `evidence` bucket | Parties to the job | The record of the work | Coordinates cleared after 13 months; files removed after the agreed period by the storage job (proposed 24 months; the visit keeps a record that there was a photo) |
 | Checklist ticks and verdicts | `plan_results`, `area_results` | Parties to the job | Show what was done and judged | With the visit record |
 | Complaints | `issues` | Parties to the job; safeguarding: only the reporter and Duly | Resolve problems, evidence disputes | Six years (contract claims) |
 | Company claims (insurance, ISO, CHAS) and their documents | `verification_claims`, private `claim-evidence` bucket | The vendor; Enterprises that list it (not DBS or right to work); Duly | Let an Enterprise check its vendors | While valid, then the claims period |
@@ -150,7 +150,7 @@ Not done yet. Before the pilot: Duly's data protection lead and counsel; the anc
 
 ## Appendix B: work still to do (from this assessment)
 
-- Remove old photos and documents from storage (needs a server job; SQL cannot delete storage files).
+- Switch the storage job's rules on (`evidence_photos`, `orphan_files`) after review, and set `APP_URL`, `CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` so the daily storage job can run (it is built; it removes nothing until a rule is on).
 - A cleaner-facing location notice and crew photo guidance (the general privacy notice, `/privacy`, is built and still marked as a draft until counsel signs it off; it needs a contact address, set with `VITE_PRIVACY_CONTACT_EMAIL`).
 - Data processing agreements with Enterprises and Vendors, and processor agreements with each sub-processor.
 - Switch the retention rules on, one at a time, after review.

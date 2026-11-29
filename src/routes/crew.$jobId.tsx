@@ -29,7 +29,7 @@ function JobSheet() {
     )
     const [version, evidence, results, events, workSchedule, planDay, planResults, booked, checkMode] = await Promise.all([
       db.from('brief_versions').select('schedule, notes').eq('brief_id', job.brief_id).eq('version', job.brief_version).single(),
-      db.from('evidence').select('id, area_id, kind, storage_path, within_geofence, created_at').eq('job_id', jobId).order('created_at'),
+      db.from('evidence').select('id, area_id, kind, storage_path, within_geofence, created_at, file_removed_at').eq('job_id', jobId).order('created_at'),
       db.from('area_results').select('area_id, standard_id, done_by_operative, verdict').eq('job_id', jobId),
       db.from('job_events').select('kind, at, within_geofence, data').eq('job_id', jobId).eq('kind', 'check_in').order('at'),
       job.quote_id ? db.from('work_schedules').select('plan, legend').eq('quote_id', job.quote_id).maybeSingle() : Promise.resolve({ data: null, error: null }),

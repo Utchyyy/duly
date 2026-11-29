@@ -51,7 +51,7 @@ function Job() {
     const [version, events, evidence, results, payments, issues, workSchedule, planDay, planResults, reworkIssue, checkMode, canJudge] = await Promise.all([
       db.from('brief_versions').select('schedule').eq('brief_id', job.brief_id).eq('version', job.brief_version).single(),
       db.from('job_events').select('id, kind, at, within_geofence, data').eq('job_id', jobId).order('at'),
-      db.from('evidence').select('id, area_id, kind, storage_path, within_geofence, created_at').eq('job_id', jobId).order('created_at'),
+      db.from('evidence').select('id, area_id, kind, storage_path, within_geofence, created_at, file_removed_at').eq('job_id', jobId).order('created_at'),
       db.from('area_results').select('area_id, standard_id, done_by_operative, verdict').eq('job_id', jobId),
       db.from('payments').select('id, kind, amount, currency, status, due_at, note').eq('job_id', jobId).order('created_at'),
       db.from('issues').select('id, kind, description, status, resolution, created_at, raised_by, plan_label').eq('job_id', jobId).order('created_at'),

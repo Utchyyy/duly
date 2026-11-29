@@ -690,6 +690,7 @@ export type Database = {
       }
       evidence: {
         Row: {
+          file_removed_at: string | null
           plan_item_id: string | null
           area_id: string
           created_at: string
@@ -704,6 +705,7 @@ export type Database = {
           within_geofence: boolean | null
         }
         Insert: {
+          file_removed_at?: string | null
           plan_item_id?: string | null
           area_id: string
           created_at?: string
@@ -718,6 +720,7 @@ export type Database = {
           within_geofence?: boolean | null
         }
         Update: {
+          file_removed_at?: string | null
           plan_item_id?: string | null
           area_id?: string
           created_at?: string
@@ -2623,6 +2626,14 @@ export type Database = {
       }
       admin_decline_erasure: {
         Args: { p_request: string; p_reason: string }
+        Returns: undefined
+      }
+      worker_storage_due: {
+        Args: { p_limit?: number }
+        Returns: { kind: string; id: string | null; bucket: string; path: string }[]
+      }
+      worker_storage_finish: {
+        Args: { p_photo_ids: string[]; p_orphans: number; p_failed: number }
         Returns: undefined
       }
       import_sites: {

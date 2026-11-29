@@ -62,6 +62,7 @@ import { Route as SitesNewRouteImport } from './routes/sites.new'
 import { Route as AdminCasesIndexRouteImport } from './routes/admin.cases.index'
 import { Route as AdminCasesBriefIdRouteImport } from './routes/admin.cases.$briefId'
 import { Route as ApiNotificationsSendRouteImport } from './routes/api.notifications.send'
+import { Route as ApiRetentionStorageRouteImport } from './routes/api.retention.storage'
 import { Route as ProSchedulesQuoteIdRouteImport } from './routes/pro.schedules.$quoteId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -329,6 +330,11 @@ const ApiNotificationsSendRoute = ApiNotificationsSendRouteImport.update({
   path: '/api/notifications/send',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRetentionStorageRoute = ApiRetentionStorageRouteImport.update({
+  id: '/api/retention/storage',
+  path: '/api/retention/storage',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProSchedulesQuoteIdRoute = ProSchedulesQuoteIdRouteImport.update({
   id: '/schedules/$quoteId',
   path: '/schedules/$quoteId',
@@ -388,6 +394,7 @@ export interface FileRoutesByFullPath {
   '/pro/': typeof ProIndexRoute
   '/admin/cases/$briefId': typeof AdminCasesBriefIdRoute
   '/api/notifications/send': typeof ApiNotificationsSendRoute
+  '/api/retention/storage': typeof ApiRetentionStorageRoute
   '/pro/schedules/$quoteId': typeof ProSchedulesQuoteIdRoute
   '/admin/cases/': typeof AdminCasesIndexRoute
 }
@@ -439,6 +446,7 @@ export interface FileRoutesByTo {
   '/pro': typeof ProIndexRoute
   '/admin/cases/$briefId': typeof AdminCasesBriefIdRoute
   '/api/notifications/send': typeof ApiNotificationsSendRoute
+  '/api/retention/storage': typeof ApiRetentionStorageRoute
   '/pro/schedules/$quoteId': typeof ProSchedulesQuoteIdRoute
   '/admin/cases': typeof AdminCasesIndexRoute
 }
@@ -496,6 +504,7 @@ export interface FileRoutesById {
   '/pro/': typeof ProIndexRoute
   '/admin/cases/$briefId': typeof AdminCasesBriefIdRoute
   '/api/notifications/send': typeof ApiNotificationsSendRoute
+  '/api/retention/storage': typeof ApiRetentionStorageRoute
   '/pro/schedules/$quoteId': typeof ProSchedulesQuoteIdRoute
   '/admin/cases/': typeof AdminCasesIndexRoute
 }
@@ -554,6 +563,7 @@ export interface FileRouteTypes {
     | '/pro/'
     | '/admin/cases/$briefId'
     | '/api/notifications/send'
+    | '/api/retention/storage'
     | '/pro/schedules/$quoteId'
     | '/admin/cases/'
   fileRoutesByTo: FileRoutesByTo
@@ -605,6 +615,7 @@ export interface FileRouteTypes {
     | '/pro'
     | '/admin/cases/$briefId'
     | '/api/notifications/send'
+    | '/api/retention/storage'
     | '/pro/schedules/$quoteId'
     | '/admin/cases'
   id:
@@ -661,6 +672,7 @@ export interface FileRouteTypes {
     | '/pro/'
     | '/admin/cases/$briefId'
     | '/api/notifications/send'
+    | '/api/retention/storage'
     | '/pro/schedules/$quoteId'
     | '/admin/cases/'
   fileRoutesById: FileRoutesById
@@ -682,6 +694,7 @@ export interface RootRouteChildren {
   JobsJobIdRoute: typeof JobsJobIdRoute
   SitesNewRoute: typeof SitesNewRoute
   ApiNotificationsSendRoute: typeof ApiNotificationsSendRoute
+  ApiRetentionStorageRoute: typeof ApiRetentionStorageRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1057,6 +1070,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNotificationsSendRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/retention/storage': {
+      id: '/api/retention/storage'
+      path: '/api/retention/storage'
+      fullPath: '/api/retention/storage'
+      preLoaderRoute: typeof ApiRetentionStorageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pro/schedules/$quoteId': {
       id: '/pro/schedules/$quoteId'
       path: '/schedules/$quoteId'
@@ -1203,6 +1223,7 @@ const rootRouteChildren: RootRouteChildren = {
   JobsJobIdRoute: JobsJobIdRoute,
   SitesNewRoute: SitesNewRoute,
   ApiNotificationsSendRoute: ApiNotificationsSendRoute,
+  ApiRetentionStorageRoute: ApiRetentionStorageRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
