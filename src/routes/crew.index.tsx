@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { InstallCard } from '#/components/CrewDevice'
 import { MyChecks, ShiftOffers } from '#/components/CrewExtras'
-import { Empty } from '#/components/Shells'
+import { Empty, SignedInAs } from '#/components/Shells'
 import { Badge, ErrorNote } from '#/components/ui'
 import { friendlyError } from '#/lib/crew/outbox'
 import { useAuth } from '#/lib/auth'
@@ -13,7 +13,12 @@ export const Route = createFileRoute('/crew/')({ component: CrewHome })
 
 type Assignment = {
   role: string
-  job: { id: string; status: string; scheduled_start: string; scheduled_end: string } | null
+  job: {
+    id: string
+    status: string
+    scheduled_start: string
+    scheduled_end: string
+  } | null
 }
 
 function CrewHome() {
@@ -50,20 +55,29 @@ function CrewHome() {
       {loadError && assignments === null ? (
         <div className="space-y-3">
           <ErrorNote message={loadError} />
-          <button className="btn btn-ghost" onClick={() => setAttempt((n) => n + 1)}>
+          <button
+            className="btn btn-ghost"
+            onClick={() => setAttempt((n) => n + 1)}
+          >
             Try again
           </button>
         </div>
       ) : assignments === null ? (
         <p className="text-ink-2">Loading…</p>
       ) : assignments.length === 0 ? (
-        <Empty title="No jobs assigned yet">When your company assigns you a job it will appear here.</Empty>
+        <Empty title="No jobs assigned yet">
+          When your company assigns you a job it will appear here.
+        </Empty>
       ) : (
         <ul className="space-y-3">
           {assignments.map((a) =>
             a.job ? (
               <li key={a.job.id}>
-                <Link to="/crew/$jobId" params={{ jobId: a.job.id }} className="card flex items-center justify-between gap-3 p-4">
+                <Link
+                  to="/crew/$jobId"
+                  params={{ jobId: a.job.id }}
+                  className="card flex items-center justify-between gap-3 p-4"
+                >
                   <div>
                     <p className="font-semibold">
                       {new Date(a.job.scheduled_start).toLocaleString('en-GB', {
@@ -74,7 +88,9 @@ function CrewHome() {
                         minute: '2-digit',
                       })}
                     </p>
-                    <p className="text-sm text-ink-2">{a.role === 'lead' ? 'Lead' : 'Crew'}</p>
+                    <p className="text-sm text-ink-2">
+                      {a.role === 'lead' ? 'Lead' : 'Crew'}
+                    </p>
                   </div>
                   <Badge value={a.job.status} />
                 </Link>
@@ -130,42 +146,69 @@ function JoinCrew({ onDone }: { onDone: () => Promise<void> }) {
   }
 
   return (
-    <form onSubmit={submit} className="card space-y-3 p-6">
-      <h1 className="text-2xl">Join Duly Crew</h1>
-      <p className="text-sm text-ink-2">Tell us where you're based so we can offer shifts near you.</p>
-      <label className="block text-sm font-medium" htmlFor="full-name">
-        Full name
-      </label>
-      <input id="full-name" className="field" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
-      <label className="block text-sm font-medium" htmlFor="town">
-        Home town
-      </label>
-      <select
-        id="town"
-        className="field"
-        required
-        value={townId}
-        onChange={(e) => setTownId(e.target.value ? Number(e.target.value) : '')}
-      >
-        <option value="">Choose…</option>
-        {towns.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.name}
-          </option>
-        ))}
-      </select>
-      <label className="flex min-h-[44px] items-center gap-3">
-        <input type="checkbox" className="size-5" checked={early} onChange={(e) => setEarly(e.target.checked)} />
-        I can start before 7am
-      </label>
-      <label className="flex min-h-[44px] items-center gap-3">
-        <input type="checkbox" className="size-5" checked={evening} onChange={(e) => setEvening(e.target.checked)} />
-        I can work after 7pm
-      </label>
-      <button className="btn btn-primary w-full" disabled={busy}>
-        {busy ? 'Saving…' : 'Join'}
-      </button>
-      {error && <p className="rounded-lg bg-alert-bg p-3 text-sm text-alert">{error}</p>}
-    </form>
+    <>
+      <form onSubmit={submit} className="card space-y-3 p-6">
+        <h1 className="text-2xl">Join Duly Crew</h1>
+        <p className="text-sm text-ink-2">
+          Tell us where you're based so we can offer shifts near you.
+        </p>
+        <label className="block text-sm font-medium" htmlFor="full-name">
+          Full name
+        </label>
+        <input
+          id="full-name"
+          className="field"
+          required
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+        />
+        <label className="block text-sm font-medium" htmlFor="town">
+          Home town
+        </label>
+        <select
+          id="town"
+          className="field"
+          required
+          value={townId}
+          onChange={(e) =>
+            setTownId(e.target.value ? Number(e.target.value) : '')
+          }
+        >
+          <option value="">Choose…</option>
+          {towns.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+        <label className="flex min-h-[44px] items-center gap-3">
+          <input
+            type="checkbox"
+            className="size-5"
+            checked={early}
+            onChange={(e) => setEarly(e.target.checked)}
+          />
+          I can start before 7am
+        </label>
+        <label className="flex min-h-[44px] items-center gap-3">
+          <input
+            type="checkbox"
+            className="size-5"
+            checked={evening}
+            onChange={(e) => setEvening(e.target.checked)}
+          />
+          I can work after 7pm
+        </label>
+        <button className="btn btn-primary w-full" disabled={busy}>
+          {busy ? 'Saving…' : 'Join'}
+        </button>
+        {error && (
+          <p className="rounded-lg bg-alert-bg p-3 text-sm text-alert">
+            {error}
+          </p>
+        )}
+      </form>
+      <SignedInAs />
+    </>
   )
 }
