@@ -45,6 +45,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: 'Organisations and people', to: '/admin/people' },
   { label: 'Markets and policies', to: '/admin/policies' },
   { label: 'Data retention', to: '/admin/retention' },
+  { label: 'Erasure requests', to: '/admin/erasure' },
   { label: 'Feature switches', to: '/admin/features' },
 ]
 
@@ -84,4 +85,20 @@ export function activeNav(items: NavItem[], pathname: string): NavItem | null {
     if (here && (!best || n.to.length > best.to.length)) best = n
   }
   return best
+}
+
+/** Where "Back" goes when there is nowhere in the app to go back to (the page was opened from a link or a refresh). */
+export function backFallback(kind: PortalKind): string {
+  switch (kind) {
+    case 'admin':
+      return '/admin'
+    case 'enterprise':
+      return '/enterprise/delivery'
+    case 'pro':
+      return '/pro/jobs'
+    case 'client':
+      return '/client'
+    default:
+      return '/'
+  }
 }

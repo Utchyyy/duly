@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { Empty } from '#/components/Shells'
 import { Badge, ErrorNote, Field, Loading, Section } from '#/components/ui'
 import { label, must, useLoad } from '#/lib/format'
-import { MAX_IMPORT_BYTES, WEEKDAYS, WEEKDAY_LABEL, rollingText, rotaRowsFromCsv, rotaTemplate, slotsByDay } from '#/lib/rota'
+import { MAX_IMPORT_BYTES, WEEKDAYS, WEEKDAY_LABEL, leaveProblem, leaveResultText, leaveText, rollingText, rotaRowsFromCsv, rotaTemplate, slotsByDay, toggleDay } from '#/lib/rota'
 import type { ImportRow, Weekday } from '#/lib/rota'
 import { supabase } from '#/lib/supabase'
 import { useVendor } from '#/lib/vendor'
@@ -14,7 +14,7 @@ function ProRota() {
   const vendor = useVendor()!
   const { data, error, reload } = useLoad(async () => {
     const db = supabase()
-    const [contracts, slots, members] = await Promise.all([
+    const [contracts, slots, members, leave, away] = await Promise.all([
       db
         .from('contracts')
         .select('id, roll_ahead_weeks, ends_on, buyer:organisations!contracts_buyer_org_id_fkey(name), site:sites(name, town)')
@@ -23,8 +23,10 @@ function ProRota() {
         .order('created_at', { ascending: false }),
       db.from('rota_slots').select('id, contract_id, user_id, weekday, role').eq('vendor_org_id', vendor.id).order('created_at'),
       db.rpc('org_member_emails', { p_org: vendor.id }),
+      db.from('crew_leave').select('id, user_id, starts_on, ends_on, note').eq('vendor_org_id', vendor.id).order('starts_on'),
+      db.from('crew_unavailable_days').select('user_id, weekday').eq('vendor_org_id', vendor.id),
     ])
-    return { contracts: must(contracts), slots: must(slots), cleaners: must(members).filter((m) => m.role === 'operative') }
+    return { contracts: must(contracts), slots: must(slots), cleaners: must(members).filter((m) => m.role === 'operative'), leave: must(leave), away: must(away) }
   }, [vendor.id])
 
   if (error && !data) return <ErrorNote message={error} />
@@ -44,6 +46,24 @@ function ProRota() {
         </p>
       </div>
       <RotaImport vendorId={vendor.id} onDone={reload} />
+      <Section title="Cleaners: leave and days they cannot work">
+        {data.cleaners.length === 0 ? (
+          <Empty title="No cleaners in your team yet">Add cleaners under Team, then record their leave here.</Empty>
+        ) : (
+          <div className="space-y-3">
+            {data.cleaners.map((c) => (
+              <CleanerCard
+                key={c.user_id}
+                vendorId={vendor.id}
+                cleaner={{ id: c.user_id, name: c.full_name || c.email }}
+                away={data.away.filter((a) => a.user_id === c.user_id).map((a) => a.weekday)}
+                leave={data.leave.filter((l) => l.user_id === c.user_id)}
+                onChange={reload}
+              />
+            ))}
+          </div>
+        )}
+      </Section>
       {data.contracts.length === 0 ? (
         <Empty title="No active contracts">When a client accepts your quote, its contract appears here to build a rota for.</Empty>
       ) : (
@@ -300,5 +320,105 @@ function RotaImport({ vendorId, onDone }: { vendorId: string; onDone: () => void
         )}
       </div>
     </Section>
+  )
+}
+
+type LeaveRow = { id: string; user_id: string; starts_on: string; ends_on: string; note: string | null }
+
+/** One cleaner: the weekdays they cannot work, and their leave (current and coming, not past). */
+function CleanerCard({ vendorId, cleaner, away, leave, onChange }: { vendorId: string; cleaner: { id: string; name: string }; away: string[]; leave: LeaveRow[]; onChange: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [why, setWhy] = useState('')
+  const today = new Date().toISOString().slice(0, 10)
+  const upcoming = leave.filter((l) => l.ends_on >= today)
+
+  async function days(day: (typeof WEEKDAYS)[number]) {
+    setBusy(true)
+    setProblem(null)
+    setNote(null)
+    const { error } = await supabase().rpc('set_unavailable_days', { p_vendor: vendorId, p_user: cleaner.id, p_days: toggleDay(away, day) })
+    setBusy(false)
+    if (error) return setProblem(error.message)
+    onChange()
+  }
+  async function addLeave() {
+    const bad = leaveProblem(from, to)
+    if (bad) return setProblem(bad)
+    setBusy(true)
+    setProblem(null)
+    setNote(null)
+    const { data, error } = await supabase().rpc('add_crew_leave', { p_vendor: vendorId, p_user: cleaner.id, p_from: from, p_to: to, p_note: why.trim() || undefined })
+    setBusy(false)
+    if (error) return setProblem(error.message)
+    setNote(leaveResultText(data ?? 0))
+    setFrom('')
+    setTo('')
+    setWhy('')
+    onChange()
+  }
+  async function removeLeave(id: string) {
+    setBusy(true)
+    setProblem(null)
+    setNote(null)
+    const { error } = await supabase().rpc('remove_crew_leave', { p_leave: id })
+    setBusy(false)
+    if (error) return setProblem(error.message)
+    onChange()
+  }
+
+  return (
+    <div className="card space-y-3 p-4">
+      <h3 className="break-words text-base [overflow-wrap:anywhere]">{cleaner.name}</h3>
+      <div>
+        <p className="text-sm text-ink-2">Cannot work on</p>
+        <div className="mt-1 flex flex-wrap gap-1" role="group" aria-label={`Days ${cleaner.name} cannot work`}>
+          {WEEKDAYS.map((d) => (
+            <button key={d} className={`btn text-sm ${away.includes(d) ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={away.includes(d)} aria-label={`${WEEKDAY_LABEL[d]}${away.includes(d) ? ', cannot work' : ''}`} disabled={busy} onClick={() => void days(d)}>
+              {WEEKDAY_LABEL[d].slice(0, 3)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="space-y-2">
+        <p className="text-sm text-ink-2">Leave</p>
+        {upcoming.length === 0 ? (
+          <p className="text-sm text-ink-2">None booked</p>
+        ) : (
+          <ul className="space-y-1">
+            {upcoming.map((l) => (
+              <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span>
+                  {leaveText(l.starts_on, l.ends_on)}
+                  {l.note ? ` · ${l.note}` : ''}
+                </span>
+                <button className="link-action text-sm font-semibold text-alert" disabled={busy} aria-label={`Remove ${cleaner.name}'s leave ${leaveText(l.starts_on, l.ends_on)}`} onClick={() => void removeLeave(l.id)}>
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="grid gap-2 sm:grid-cols-[repeat(2,minmax(0,10rem))_1fr_auto] sm:items-end">
+          <Field label="First day" htmlFor={`from-${cleaner.id}`}>
+            <input id={`from-${cleaner.id}`} type="date" className="field" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </Field>
+          <Field label="Last day" htmlFor={`to-${cleaner.id}`}>
+            <input id={`to-${cleaner.id}`} type="date" className="field" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+          </Field>
+          <Field label="Note (only you see it)" htmlFor={`why-${cleaner.id}`}>
+            <input id={`why-${cleaner.id}`} className="field" maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="e.g. Holiday" />
+          </Field>
+          <button className="btn btn-primary" disabled={busy} onClick={() => void addLeave()}>
+            Add leave
+          </button>
+        </div>
+      </div>
+      <ErrorNote message={problem} />
+      {note && <p className="rounded-lg bg-tint p-3 text-sm text-primary">{note}</p>}
+    </div>
   )
 }

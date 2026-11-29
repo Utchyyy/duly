@@ -34,6 +34,8 @@ People are told when something needs them: a quote asked for or arrived, a clean
 
 - **In the app:** the bell and `/notifications`, instant. Created in SQL, by triggers on the real events and by `private.notify_due_items()` for things that happen because time passed (reminders, lateness, deadlines, payments due). That scan runs every five minutes through `pg_cron` where the extension exists.
 - **By email:** each notification is also queued for email unless the person has switched that off (Account, Notifications). A protected endpoint, `POST /api/notifications/send`, sends the queue through Resend. It needs `CRON_SECRET`, so only a scheduler can call it: `.github/workflows/notifications.yml` does that every five minutes once the `APP_URL` and `CRON_SECRET` repository secrets are set. See `.env.example` for the server settings. Swapping provider means replacing `src/lib/notifications/resend.server.ts`.
+- **Removing old files:** `POST /api/retention/storage` removes the storage files Duly's retention rules say are due (old photos, and files nothing refers to any more). It needs `CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY`, and `.github/workflows/retention-storage.yml` calls it daily once `APP_URL` and `CRON_SECRET` are set. It removes nothing unless a rule is switched on in Admin → Data retention.
+
 - **What is never said:** staff pay, amounts, street addresses, access notes, or anything about a safeguarding report. Email goes through a third party, so text says what happened and links into the app. The SQL tests check this.
 - **A notification can never block the action it reports:** the trigger functions catch their own errors.
 

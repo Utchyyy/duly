@@ -1,0 +1,36 @@
+name: Remove old storage files
+
+# Calls the app once a day so the files Duly's data retention rules say are due (old photos, and files nothing refers to any more) are removed from
+# storage. The app does the removing with its service role and removes nothing unless a rule in Admin → Data retention is switched on, so this only
+# knocks on the door. It uses the same two repository secrets as the notification emails:
+#   APP_URL      the app's public address, e.g. https://duly.example (no trailing slash)
+#   CRON_SECRET  the same value as the CRON_SECRET set in the app's server environment
+# The app also needs SUPABASE_SERVICE_ROLE_KEY. Until all three exist this does nothing. It runs after the database's own retention scan (03:45 UTC).
+
+on:
+  schedule:
+    - cron: '15 4 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: retention-storage
+  cancel-in-progress: false
+
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Ask the app to remove the files that are due
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::notice::APP_URL and CRON_SECRET are not set, so no files were removed."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 600 -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "${APP_URL%/}/api/retention/storage"
+          echo

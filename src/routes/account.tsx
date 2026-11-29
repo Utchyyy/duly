@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AreaLinks } from '#/components/BuyerHome'
@@ -7,6 +7,7 @@ import { PortalShell } from '#/components/Shells'
 import { ErrorNote, Field } from '#/components/ui'
 import { useAuth } from '#/lib/auth'
 import { useLoad, must } from '#/lib/format'
+import { erasureStatusText, exportFileName, profileProblem } from '#/lib/privacy'
 import { supabase } from '#/lib/supabase'
 
 export const Route = createFileRoute('/account')({
@@ -90,7 +91,9 @@ function Account() {
           {busy ? 'Saving…' : 'Save password'}
         </button>
       </form>
+      <YourDetails />
       <NotificationSettings />
+      <YourData />
       <button className="btn btn-ghost" onClick={() => void signOut()}>
         Sign out
       </button>
@@ -169,5 +172,143 @@ function NotificationSettings() {
         {busy ? 'Saving…' : 'Save notification settings'}
       </button>
     </form>
+  )
+}
+
+/** The person's own name and phone number. */
+function YourDetails() {
+  const { session } = useAuth()
+  const userId = session?.user.id ?? ''
+  const { data, error, reload } = useLoad(async () => {
+    const res = await supabase().from('profiles').select('full_name, phone').eq('id', userId).maybeSingle()
+    return must({ data: res.data ?? { full_name: '', phone: '' }, error: res.error })
+  }, [userId])
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  useEffect(() => {
+    if (data) {
+      setName(data.full_name ?? '')
+      setPhone(data.phone ?? '')
+    }
+  }, [data])
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    setSaved(false)
+    const bad = profileProblem(name, phone)
+    if (bad) return setProblem(bad)
+    setBusy(true)
+    setProblem(null)
+    const { error: err } = await supabase().from('profiles').update({ full_name: name.trim(), phone: phone.trim() || null }).eq('id', userId)
+    setBusy(false)
+    if (err) return setProblem('We could not save that. Please try again.')
+    setSaved(true)
+    reload()
+  }
+
+  return (
+    <form onSubmit={save} className="card space-y-4 p-5">
+      <h2 className="text-xl">Your details</h2>
+      <p className="text-sm text-ink-2">The name and phone number your organisation sees. Your email is how you sign in.</p>
+      <ErrorNote message={error} />
+      <Field label="Your name" htmlFor="profile-name">
+        <input id="profile-name" className="field" autoComplete="name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field label="Phone number (optional)" htmlFor="profile-phone">
+        <input id="profile-phone" className="field" type="tel" autoComplete="tel" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} />
+      </Field>
+      <ErrorNote message={problem} />
+      {saved && <p className="rounded-lg bg-tint p-3 text-sm text-primary">Saved.</p>}
+      <button className="btn btn-primary" disabled={busy}>
+        {busy ? 'Saving…' : 'Save details'}
+      </button>
+    </form>
+  )
+}
+
+/** Download everything held about the person, and ask for the account to be erased. */
+function YourData() {
+  const { data, error, reload } = useLoad(async () => {
+    const rows = must(await supabase().from('erasure_requests').select('id, status, requested_at, decided_at, decision_note').order('requested_at', { ascending: false }).limit(1))
+    return rows[0] ?? null
+  }, [])
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [sure, setSure] = useState(false)
+  const status = erasureStatusText(data ?? null)
+
+  async function download() {
+    setBusy(true)
+    setProblem(null)
+    const { data: doc, error: err } = await supabase().rpc('my_data_export')
+    setBusy(false)
+    if (err) return setProblem('We could not prepare your data. Please try again.')
+    const url = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = exportFileName()
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+  async function ask() {
+    setBusy(true)
+    setProblem(null)
+    const { error: err } = await supabase().rpc('request_erasure')
+    setBusy(false)
+    if (err) return setProblem('We could not send that. Please try again.')
+    setSure(false)
+    reload()
+  }
+  async function withdraw() {
+    setBusy(true)
+    setProblem(null)
+    const { error: err } = await supabase().rpc('withdraw_erasure_request')
+    setBusy(false)
+    if (err) return setProblem('We could not withdraw that. Please try again.')
+    reload()
+  }
+
+  return (
+    <section className="card space-y-4 p-5" aria-labelledby="your-data">
+      <h2 id="your-data" className="text-xl">
+        Your data
+      </h2>
+      <p className="text-sm text-ink-2">See what Duly holds about you, and ask for it to be erased.</p>
+      <Link to="/privacy" className="link-action text-sm font-semibold text-primary underline">
+        How Duly handles your data
+      </Link>
+      <ErrorNote message={error ?? problem} />
+      <div className="space-y-1">
+        <button className="btn btn-ghost" disabled={busy} onClick={() => void download()}>
+          Download my data
+        </button>
+        <p className="text-xs text-ink-2">A file of your details, visits, photos you took, problems you reported and more. Photo files themselves are not in it, only where they are kept.</p>
+      </div>
+      <div className="space-y-2 border-t border-line pt-4">
+        <h3 className="text-base">Erase my account</h3>
+        {status && <p className="rounded-lg bg-tint p-3 text-sm text-primary">{status.text}</p>}
+        {status?.open ? (
+          <button className="btn btn-ghost" disabled={busy} onClick={() => void withdraw()}>
+            Withdraw my request
+          </button>
+        ) : (
+          <>
+            <p className="text-sm text-ink-2">
+              Duly staff carry this out. It deletes your account, your profile, your notifications and your place in any organisation. Records that are part of a visit (a photo, a tick, a complaint) stay, without your
+              name. It cannot be undone. If you are the only administrator of an organisation that still has work in progress, add another first.
+            </p>
+            <label className="flex min-h-[44px] items-center gap-2 text-sm">
+              <input type="checkbox" className="size-5" checked={sure} onChange={(e) => setSure(e.target.checked)} /> I understand this cannot be undone
+            </label>
+            <button className="btn btn-ghost text-alert" disabled={busy || !sure} onClick={() => void ask()}>
+              Ask for my account to be erased
+            </button>
+          </>
+        )}
+      </div>
+    </section>
   )
 }

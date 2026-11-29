@@ -2,15 +2,19 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PhotoStrip, useSignedUrls } from '#/components/Evidence'
 import type { EvidenceRow } from '#/components/Evidence'
+import { BackLink } from '#/components/BackLink'
 import { Gate } from '#/components/Gate'
 import { PortalShell } from '#/components/Shells'
 import { Issues } from '#/components/Issues'
 import type { IssueArea, ReworkVisit } from '#/components/Issues'
 import { WorkPlanView } from '#/components/WorkPlan'
 import { Badge, ErrorNote, Loading, Section, Table } from '#/components/ui'
+import { useAuth } from '#/lib/auth'
 import { label, money, must, useLoad, when } from '#/lib/format'
+import { backFallback, portalFor } from '#/lib/portal'
 import { parseSchedule } from '#/lib/schedule'
 import { supabase } from '#/lib/supabase'
+import { useEnterprise } from '#/lib/useEnterprise'
 import { DAY_FULL, METHOD_LABEL, dayOf, parseLegend, parsePlan, workForDay } from '#/lib/workplan'
 import type { Day } from '#/lib/workplan'
 
@@ -30,6 +34,8 @@ function JobPage() {
 }
 
 function Job() {
+  const { memberships } = useAuth()
+  const enterprise = useEnterprise()
   const { jobId } = Route.useParams()
   const { data, error, reload } = useLoad(async () => {
     const db = supabase()
@@ -45,7 +51,7 @@ function Job() {
     const [version, events, evidence, results, payments, issues, workSchedule, planDay, planResults, reworkIssue, checkMode, canJudge] = await Promise.all([
       db.from('brief_versions').select('schedule').eq('brief_id', job.brief_id).eq('version', job.brief_version).single(),
       db.from('job_events').select('id, kind, at, within_geofence, data').eq('job_id', jobId).order('at'),
-      db.from('evidence').select('id, area_id, kind, storage_path, within_geofence, created_at').eq('job_id', jobId).order('created_at'),
+      db.from('evidence').select('id, area_id, kind, storage_path, within_geofence, created_at, file_removed_at').eq('job_id', jobId).order('created_at'),
       db.from('area_results').select('area_id, standard_id, done_by_operative, verdict').eq('job_id', jobId),
       db.from('payments').select('id, kind, amount, currency, status, due_at, note').eq('job_id', jobId).order('created_at'),
       db.from('issues').select('id, kind, description, status, resolution, created_at, raised_by, plan_label').eq('job_id', jobId).order('created_at'),
@@ -141,9 +147,7 @@ function Job() {
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <div>
-        <Link to="/" className="link-action text-sm font-medium text-primary">
-          ← Back
-        </Link>
+        <BackLink fallback={backFallback(portalFor(memberships.map((m) => m.role), enterprise !== null))} />
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="text-3xl">{when(job.scheduled_start)}</h1>
           <Badge value={job.status} />

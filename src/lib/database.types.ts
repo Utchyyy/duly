@@ -690,6 +690,7 @@ export type Database = {
       }
       evidence: {
         Row: {
+          file_removed_at: string | null
           plan_item_id: string | null
           area_id: string
           created_at: string
@@ -704,6 +705,7 @@ export type Database = {
           within_geofence: boolean | null
         }
         Insert: {
+          file_removed_at?: string | null
           plan_item_id?: string | null
           area_id: string
           created_at?: string
@@ -718,6 +720,7 @@ export type Database = {
           within_geofence?: boolean | null
         }
         Update: {
+          file_removed_at?: string | null
           plan_item_id?: string | null
           area_id?: string
           created_at?: string
@@ -781,6 +784,46 @@ export type Database = {
           },
         ]
       }
+      crew_leave: {
+        Row: {
+          id: string
+          vendor_org_id: string
+          user_id: string
+          starts_on: string
+          ends_on: string
+          note: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      crew_unavailable_days: {
+        Row: {
+          vendor_org_id: string
+          user_id: string
+          weekday: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      erasure_requests: {
+        Row: {
+          id: string
+          user_id: string | null
+          email: string | null
+          status: string
+          requested_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       rota_slots: {
         Row: {
           id: string
@@ -813,7 +856,7 @@ export type Database = {
           id: string
           job_id: string | null
           kind: Database["public"]["Enums"]["issue_kind"]
-          raised_by: string
+          raised_by: string | null
           resolution: string | null
           resolved_at: string | null
           site_id: string | null
@@ -828,7 +871,7 @@ export type Database = {
           id?: string
           job_id?: string | null
           kind: Database["public"]["Enums"]["issue_kind"]
-          raised_by?: string
+          raised_by?: string | null
           resolution?: string | null
           resolved_at?: string | null
           site_id?: string | null
@@ -2410,6 +2453,10 @@ export type Database = {
           complaints_met: boolean | null
           audited_visits: number
           audit_score: number | null
+          focus_asked: number
+          focus_done: number
+          focus_on_time: number
+          focus_overdue: number
         }[]
       }
       enterprise_sla_exceptions: {
@@ -2533,6 +2580,18 @@ export type Database = {
           raised_by_side: string
         }[]
       }
+      set_unavailable_days: {
+        Args: { p_vendor: string; p_user: string; p_days: string[] }
+        Returns: undefined
+      }
+      add_crew_leave: {
+        Args: { p_vendor: string; p_user: string; p_from: string; p_to: string; p_note?: string }
+        Returns: number
+      }
+      remove_crew_leave: {
+        Args: { p_leave: string }
+        Returns: undefined
+      }
       set_rota_slot: {
         Args: { p_contract: string; p_user: string; p_weekday: string; p_role?: string }
         Returns: undefined
@@ -2544,6 +2603,42 @@ export type Database = {
       set_contract_rolling: {
         Args: { p_contract: string; p_weeks: number }
         Returns: number
+      }
+      my_data_export: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      request_erasure: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      withdraw_erasure_request: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      admin_erasure_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: { id: string; email: string | null; status: string; requested_at: string; decided_at: string | null; decision_note: string | null; has_account: boolean; blocker: string | null }[]
+      }
+      admin_complete_erasure: {
+        Args: { p_request: string }
+        Returns: undefined
+      }
+      admin_decline_erasure: {
+        Args: { p_request: string; p_reason: string }
+        Returns: undefined
+      }
+      worker_storage_due: {
+        Args: { p_limit?: number }
+        Returns: { kind: string; id: string | null; bucket: string; path: string }[]
+      }
+      worker_storage_finish: {
+        Args: { p_photo_ids: string[]; p_orphans: number; p_failed: number }
+        Returns: undefined
+      }
+      import_sites: {
+        Args: { p_org: string; p_rows: Json; p_dry_run?: boolean }
+        Returns: { line: number; ok: boolean; message: string }[]
       }
       import_rota: {
         Args: { p_vendor: string; p_rows: Json; p_dry_run?: boolean }

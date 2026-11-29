@@ -96,3 +96,43 @@ h3 {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
 }
+
+/* Tables become cards on a small screen: each row a card, each cell "column name: value" (the names come from data-label, set by Table). */
+@media (max-width: 767px) {
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr,
+  .stack-table td {
+    display: block;
+    width: 100%;
+  }
+  .stack-table thead {
+    display: none;
+  }
+  .stack-table tr {
+    padding: 0.5rem 0.75rem;
+  }
+  .stack-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.25rem 0 !important;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .stack-table td::before {
+    content: attr(data-label);
+    flex: none;
+    max-width: 45%;
+    color: var(--color-ink-2);
+    font-weight: 500;
+    text-align: left;
+  }
+  .stack-table td:not([data-label])::before {
+    content: none;
+  }
+  .stack-table td:not([data-label]) {
+    display: block;
+    text-align: left;
+  }
+}

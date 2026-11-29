@@ -15,7 +15,7 @@ begin
   f := tests.book_job('sme'); job := (f ->> 'job')::uuid; vend := (f ->> 'vendor_org')::uuid;
 
   -- The rules start switched off.
-  select count(*) into n from public.data_retention_rules; perform tests.eq(n, 8::bigint, 'eight rules');
+  select count(*) into n from public.data_retention_rules; perform tests.eq(n, 9::bigint, 'nine rules');
   select count(*) into n from public.data_retention_rules where enabled; perform tests.eq(n, 0::bigint, 'all switched off to begin with');
   perform tests.eq((select months from public.data_retention_rules where key = 'audit_log'), 72, 'the audit log defaults to six years');
 
@@ -109,12 +109,12 @@ begin
   select count(*) into n from public.data_retention_runs where rows_affected = 1; perform tests.eq(n, 6::bigint, 'each action is logged');
   perform tests.eq(private.apply_retention(), 0::bigint, 'running it again changes nothing');
 
-  -- Report-only rules never change anything.
+  -- A rule that removes files is done by the storage job, never by the daily database scan.
   perform tests.as_user(admin_u);
   select * into r from public.admin_retention_report() where key = 'evidence_photos'; perform tests.eq(r.due_now, 1::bigint, 'the photo rule counts the old photo');
   perform tests.as_su();
-  select count(*) into n from public.evidence where id = ev_old; perform tests.eq(n, 1::bigint, 'but does not delete it');
-  select * into r from public.data_retention_rules where key = 'evidence_photos'; perform tests.eq(r.action, 'report', 'it is report-only');
+  select count(*) into n from public.evidence where id = ev_old; perform tests.eq(n, 1::bigint, 'but the daily scan does not touch the record');
+  select * into r from public.data_retention_rules where key = 'evidence_photos'; perform tests.eq(r.action, 'delete_files', 'it is a delete-files rule: the storage job removes the file and the record stays');
 
   -- The report reads the last run.
   perform tests.as_user(admin_u);

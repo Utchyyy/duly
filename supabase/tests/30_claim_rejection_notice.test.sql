@@ -1,4 +1,4 @@
--- A vendor is told when an Enterprise rejects one of its claims: who, once for each rejection, and without the reason.
+-- A vendor is told when an Enterprise rejects or accepts one of its claims: who, once for each decision, and without the reason.
 
 create function pg_temp.email_of(u uuid) returns text language sql security definer as $$ select email::text from auth.users where id = u $$;
 create function pg_temp.n(p_user uuid, p_event text) returns bigint language sql security definer as $$
@@ -24,12 +24,24 @@ begin
   insert into public.verification_claims (org_id, kind, reference, status) values (vend, 'dbs', 'Enhanced', 'pending') returning id into dbs;
   perform tests.as_su();
 
-  -- An acceptance sends nothing.
+  -- An acceptance tells the vendor's staff, but is not a rejection.
   perform tests.as_user(owner1);
-  perform public.enterprise_review_claim(ent1, iso, 'accepted');
-  perform tests.eq(pg_temp.n(vend_u, 'claim_rejected_by_enterprise'), 0::bigint, 'an acceptance sends the vendor no rejection note');
+  perform public.enterprise_review_claim(ent1, iso, 'accepted', 'Looks fine. Internal reference SECRET-OK');
+  perform tests.eq(pg_temp.n(vend_u, 'claim_rejected_by_enterprise'), 0::bigint, 'an acceptance is not a rejection note');
+  perform tests.eq(pg_temp.n(vend_u, 'claim_accepted_by_enterprise'), 1::bigint, 'the vendor admin is told it was accepted');
+  perform tests.eq(pg_temp.n(disp, 'claim_accepted_by_enterprise'), 1::bigint, 'and the dispatcher');
+  perform tests.eq(pg_temp.n(crew, 'claim_accepted_by_enterprise'), 0::bigint, 'not a cleaner');
+  perform tests.eq(pg_temp.n(owner1, 'claim_accepted_by_enterprise') + pg_temp.n(approver, 'claim_accepted_by_enterprise') + pg_temp.n(vend2_u, 'claim_accepted_by_enterprise'), 0::bigint, 'nor the Enterprise or another vendor');
+  perform tests.as_su();
+  select * into r from public.notifications where user_id = vend_u and event = 'claim_accepted_by_enterprise';
+  perform tests.eq(r.title, 'Soft FM One accepted a claim', 'the title names the Enterprise');
+  perform tests.eq(r.body, 'Soft FM One accepted your ISO 9001 claim.', 'the body names the kind of claim');
+  perform tests.ok(r.body not like '%SECRET%' and r.body not like '%Looks fine%', 'and carries nothing the Enterprise typed');
+  perform tests.eq(r.category, 'verification', 'in the verification category, so the email mute applies'); perform tests.eq(r.link, '/pro/verification', 'linking to Verification');
+  perform tests.eq(r.email_status, 'pending', 'an email is queued by default');
 
   -- A rejection tells the vendor's staff.
+  perform tests.as_user(owner1);
   perform public.enterprise_review_claim(ent1, iso, 'rejected', 'Cover is only 1m, we need 5m. Policy number SECRET-123');
   perform tests.eq(pg_temp.n(vend_u, 'claim_rejected_by_enterprise'), 1::bigint, 'the vendor admin is told');
   perform tests.eq(pg_temp.n(disp, 'claim_rejected_by_enterprise'), 1::bigint, 'and the dispatcher');

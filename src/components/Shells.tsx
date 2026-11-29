@@ -61,6 +61,11 @@ export function AppShell({ suffix, children, wide }: { suffix?: string; children
         <PasswordNudge />
         {children}
       </main>
+      <footer className={`mx-auto px-4 pb-8 text-sm ${wide ? 'max-w-5xl' : 'max-w-xl'}`}>
+        <Link to="/privacy" className="link-action text-ink-2 underline">
+          Privacy
+        </Link>
+      </footer>
     </div>
   )
 }
@@ -119,7 +124,13 @@ export function ConsoleShell({ suffix, nav, roles, children }: { suffix: string;
         </nav>
         <div className="mt-8 hidden md:block">
           <AccountButton light />
+          <Link to="/privacy" className="mt-1 inline-flex min-h-[44px] items-center text-sm text-pro-ink/70 underline hover:text-white">
+            Privacy
+          </Link>
         </div>
+        <Link to="/privacy" className="mt-1 inline-flex min-h-[44px] items-center text-sm text-pro-ink/70 underline md:hidden">
+          Privacy
+        </Link>
       </aside>
       <main className="min-w-0 p-5 md:p-10">
         <PasswordNudge />

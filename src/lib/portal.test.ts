@@ -43,3 +43,12 @@ test('the menus hide what a switch has turned off, and name the page you are on'
   assert.equal(activeNav(PRO_NAV, '/pro')?.label, 'Today')
   assert.equal(activeNav(PRO_NAV, '/pro/schedules/q1'), null, 'a nested page with no menu item of its own matches nothing, not Today')
 })
+
+test('back falls back to each person\'s own working page, never to "/"', async () => {
+  const { backFallback } = await import('./portal.ts')
+  assert.equal(backFallback('admin'), '/admin')
+  assert.equal(backFallback('enterprise'), '/enterprise/delivery')
+  assert.equal(backFallback('pro'), '/pro/jobs')
+  assert.equal(backFallback('client'), '/client')
+  assert.equal(backFallback('buyer'), '/')
+})

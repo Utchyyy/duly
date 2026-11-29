@@ -37,10 +37,10 @@ An **Enterprise** (a buyer such as a soft-FM provider or multi-site organisation
 
 | Data | Where (tables, storage) | Who can see it | Why it is held | Proposed retention (see the schedule) |
 | --- | --- | --- | --- | --- |
-| Login identity (email, name, phone) | `auth.users`, `profiles` | The person; their organisation's staff where needed; Duly | Run the account, send notifications | While the account lasts; erasure on request ⚠ (process not built) |
+| Login identity (email, name, phone) | `auth.users`, `profiles` | The person; their organisation's staff where needed; Duly | Run the account, send notifications | While the account lasts; erased on request: the person asks on their Account page and Duly staff carry it out (Admin → Erasure requests), see 2.6 |
 | Roles and access | `memberships`, `site_access` | Organisation admins; Duly | Control who sees what | While the relationship lasts |
 | Check-in and check-out events with location | `job_events` | Parties to the job; the screens shown to Enterprises and Clients do not name the cleaner | Prove a visit was attended on site | Coordinates cleared after 13 months; time and on-site result kept |
-| Photos with location | `evidence` rows; files in the private `evidence` bucket | Parties to the job | The record of the work | Coordinates cleared after 13 months; files kept as long as an Enterprise may need them (proposed 24 months) ⚠ file removal not built |
+| Photos with location | `evidence` rows; files in the private `evidence` bucket | Parties to the job | The record of the work | Coordinates cleared after 13 months; files removed after the agreed period by the storage job (proposed 24 months; the visit keeps a record that there was a photo) |
 | Checklist ticks and verdicts | `plan_results`, `area_results` | Parties to the job | Show what was done and judged | With the visit record |
 | Complaints | `issues` | Parties to the job; safeguarding: only the reporter and Duly | Resolve problems, evidence disputes | Six years (contract claims) |
 | Company claims (insurance, ISO, CHAS) and their documents | `verification_claims`, private `claim-evidence` bucket | The vendor; Enterprises that list it (not DBS or right to work); Duly | Let an Enterprise check its vendors | While valid, then the claims period |
@@ -73,6 +73,13 @@ An **Enterprise** (a buyer such as a soft-FM provider or multi-site organisation
 - Scoring and ranking are deterministic SQL on measures of visits; there is no AI ranking or pricing, and AI output is only ever a draft a person must approve.
 - The audit trail is append-only; it now omits photo coordinates, the reference and notes of personal claims, and the text of safeguarding reports.
 - A frozen monthly report cannot be altered once taken.
+
+### 2.6 What a person can do for themselves (built)
+
+- **Download:** Account → Download my data (`my_data_export`): one JSON file of the person's own account, profile, roles, notifications, visits, photos they took (with when and where), ticks and verdicts, problems they reported, rota, leave and availability, site access, focus tasks, personal checks, labour-exchange profile, DBS applications and erasure requests. Nothing about anyone else.
+- **Correct:** Account → Your details (name and phone). Other details through the organisation's administrator.
+- **Erase:** Account → Ask for my account to be erased (`request_erasure`). Duly staff carry it out or decline with a reason the person sees (Admin → Erasure requests). Carrying it out deletes the account and what hangs off it (profile, memberships, notifications, rota, assignments, personal checks, labour-exchange profile and DBS applications). Records the business keeps (a photo, a tick, a complaint) stay but no longer name the person (`uploaded_by`, `done_by`, `raised_by` are set empty). Payments and the audit trail stay; the audit trail holds pseudonymous ids only and never the email on an erasure request. A person who is the only owner or vendor administrator of an organisation with work in progress cannot be erased until another is added, and Duly staff accounts are not erased this way. The request holds the email only until it is decided.
+- **Not covered by erasure (decisions for counsel):** backups for Supabase's backup window; the vendor's own records of who was on a visit are lost with the assignment (the visit itself stays); pseudonymous ids in the audit trail for up to six years (Appendix A, question 4).
 
 ## 3. Roles and lawful basis (proposed ⚠ counsel to decide)
 
@@ -143,8 +150,7 @@ Not done yet. Before the pilot: Duly's data protection lead and counsel; the anc
 
 ## Appendix B: work still to do (from this assessment)
 
-- Remove old photos and documents from storage (needs a server job; SQL cannot delete storage files).
-- Self-service export and an erasure procedure for a person.
-- Privacy notices and the cleaner-facing location notice; crew photo guidance.
+- Switch the storage job's rules on (`evidence_photos`, `orphan_files`) after review, and set `APP_URL`, `CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` so the daily storage job can run (it is built; it removes nothing until a rule is on).
+- A cleaner-facing location notice and crew photo guidance (the general privacy notice, `/privacy`, is built and still marked as a draft until counsel signs it off; it needs a contact address, set with `VITE_PRIVACY_CONTACT_EMAIL`).
 - Data processing agreements with Enterprises and Vendors, and processor agreements with each sub-processor.
 - Switch the retention rules on, one at a time, after review.
