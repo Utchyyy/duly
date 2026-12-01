@@ -20,7 +20,7 @@ declare
   admin_u uuid := tests.mk_user('admin'); owner1 uuid := tests.mk_user('ent1-owner'); owner2 uuid := tests.mk_user('ent2-owner');
   vend_u uuid := tests.mk_user('vendor-admin'); vend2_u uuid := tests.mk_user('other-vendor-admin'); crew uuid := tests.mk_user('crew');
   mgr uuid := tests.mk_user('client-manager'); viewer uuid := tests.mk_user('client-viewer'); stranger uuid := tests.mk_user('stranger');
-  duly_org uuid; ent1 uuid; ent2 uuid; vend uuid; vend2 uuid; site1 uuid; site2 uuid; brief uuid; brief2 uuid; brief3 uuid; quote uuid; quote2 uuid; job uuid;
+  ghost_org uuid; ghost_v uuid; duly_org uuid; ent1 uuid; ent2 uuid; vend uuid; vend2 uuid; site1 uuid; site2 uuid; brief uuid; brief2 uuid; brief3 uuid; quote uuid; quote2 uuid; job uuid;
   n bigint; r record; v_total numeric; v_lines jsonb;
 begin
   select id into duly_org from public.organisations where kind = 'platform';
@@ -31,7 +31,20 @@ begin
   perform tests.throws(format('select public.admin_create_enterprise(%L, %L)', 'Nope', pg_temp.email_of(owner1)), '%Only Duly staff%', 'only Duly staff create an Enterprise');
   perform tests.throws(format('select public.admin_create_vendor(%L, %L)', 'Nope', pg_temp.email_of(owner1)), '%Only Duly staff%', 'or a vendor');
   perform tests.as_user(admin_u);
-  perform tests.throws(format('select public.admin_create_enterprise(%L, %L)', 'Ghost', 'nobody@nowhere.invalid'), '%No account for%', 'an owner needs an account first');
+  perform tests.throws(format('select public.admin_create_enterprise(%L, %L)', 'Ghost', 'not-an-email'), '%valid email%', 'an owner needs a real email address');
+  -- No account yet: the invitation waits, and becomes the membership when that email first has an account.
+  ghost_org := public.admin_create_enterprise('Ghost Enterprise', 'New.Owner@Example.com');
+  ghost_v := public.admin_create_vendor('Ghost Vendor', 'new.vadmin@example.com');
+  perform tests.eq((select count(*)::int from public.org_invites where org_id in (ghost_org, ghost_v)), 2, 'an email with no account leaves a waiting invitation');
+  perform tests.eq((select count(*)::int from public.memberships where org_id in (ghost_org, ghost_v)), 0, 'and no membership yet');
+  perform tests.as_user(owner1);
+  perform tests.eq((select count(*)::int from public.org_invites), 0, 'only Duly staff see waiting invitations');
+  perform tests.as_su();
+  insert into auth.users (email) values ('new.owner@example.com'), ('NEW.VADMIN@example.com');
+  perform tests.eq((select m.role::text from public.memberships m join auth.users u on u.id = m.user_id where m.org_id = ghost_org and u.email = 'new.owner@example.com'), 'owner', 'first sign-in makes the invited person the Enterprise owner');
+  perform tests.eq((select m.role::text from public.memberships m join auth.users u on u.id = m.user_id where m.org_id = ghost_v and lower(u.email) = 'new.vadmin@example.com'), 'vendor_admin', 'or the vendor administrator, whatever the email capitalisation');
+  perform tests.eq((select count(*)::int from public.org_invites), 0, 'and the invitation is used up');
+  perform tests.as_user(admin_u);
   ent1 := public.admin_create_enterprise('Soft FM One', pg_temp.email_of(owner1));
   ent2 := public.admin_create_enterprise('Soft FM Two', pg_temp.email_of(owner2));
   vend := public.admin_create_vendor('Vendor Co', pg_temp.email_of(vend_u));

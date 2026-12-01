@@ -149,7 +149,7 @@ export function SignIn({ allowSignUp, heading = 'Sign in' }: Props) {
           </button>
           {!allowSignUp && (
             <p className="text-sm text-ink-2">
-              Invite only. Use the email your invite was sent to.
+              Use the email address your invitation was sent to.
             </p>
           )}
         </form>

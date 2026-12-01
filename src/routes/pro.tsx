@@ -15,8 +15,16 @@ function ProLayout() {
   // The shift exchange is hidden while that switch is off: vendors use their own staff.
   const visible = visibleNav(PRO_NAV, features)
   return (
-    <ConsoleShell suffix="Pro" nav={visible} roles={['vendor_admin', 'dispatcher']}>
-      <Gate roles={['vendor_admin', 'dispatcher']} allowSignUp={false} signInHeading="Duly Pro">
+    <ConsoleShell
+      suffix="Pro"
+      nav={visible}
+      roles={['vendor_admin', 'dispatcher']}
+    >
+      <Gate
+        roles={['vendor_admin', 'dispatcher']}
+        allowSignUp
+        signInHeading="Duly Pro"
+      >
         <VendorOnly />
       </Gate>
     </ConsoleShell>
@@ -25,7 +33,12 @@ function ProLayout() {
 
 function VendorOnly() {
   const vendor = useVendor()
-  if (!vendor) return <Empty title="You're not attached to a vendor yet">Ask a Duly admin to add you to your company.</Empty>
+  if (!vendor)
+    return (
+      <Empty title="You're not attached to a vendor yet">
+        Ask a Duly admin to add you to your company.
+      </Empty>
+    )
   return (
     <div className="max-w-5xl">
       <Outlet />
