@@ -1129,6 +1129,20 @@ export type Database = {
         }
         Relationships: []
       }
+      vendor_onboarding: {
+        Row: { vendor_org_id: string; onboarded_by: string | null; onboarded_at: string; note: string | null }
+        Insert: { vendor_org_id: string; onboarded_by?: string | null; onboarded_at?: string; note?: string | null }
+        Update: { vendor_org_id?: string; onboarded_by?: string | null; onboarded_at?: string; note?: string | null }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_onboarding_vendor_org_id_fkey"
+            columns: ["vendor_org_id"]
+            isOneToOne: true
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       org_invites: {
         Row: {
           created_at: string
@@ -2519,7 +2533,7 @@ export type Database = {
         Returns: {
           vendor_org_id: string
           vendor_name: string
-          roster_status: string
+          roster_status: string | null
           kind: Database["public"]["Enums"]["claim_kind"]
           state: string
           claim_id: string | null
@@ -2540,6 +2554,20 @@ export type Database = {
       }
       admin_set_feature: { Args: { p_key: string; p_enabled: boolean }; Returns: undefined }
       admin_create_enterprise: { Args: { p_name: string; p_owner_email: string }; Returns: string }
+      admin_set_vendor_onboarded: { Args: { p_vendor: string; p_onboarded: boolean; p_note?: string }; Returns: undefined }
+      enterprise_join_vendor: { Args: { p_enterprise: string; p_vendor: string }; Returns: undefined }
+      enterprise_vendor_directory: {
+        Args: { p_enterprise: string }
+        Returns: {
+          vendor_org_id: string
+          vendor_name: string
+          verification_tier: number
+          onboarded_at: string
+          roster_status: string | null
+          company_claims: number
+          duly_verified_claims: number
+        }[]
+      }
       admin_cancel_invite: { Args: { p_invite: string }; Returns: undefined }
       admin_create_vendor: { Args: { p_name: string; p_admin_email: string }; Returns: string }
       job_check_mode: { Args: { p_job: string }; Returns: string }

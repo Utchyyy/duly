@@ -20,7 +20,7 @@ export const Route = createFileRoute('/admin/enterprises')({
 function AdminEnterprises() {
   const { data, error, reload } = useLoad(async () => {
     const db = supabase()
-    const [orgs, roster, invites] = await Promise.all([
+    const [orgs, roster, invites, onboarding] = await Promise.all([
       db
         .from('organisations')
         .select('id, name, kind, segment, created_at')
@@ -36,6 +36,7 @@ function AdminEnterprises() {
         .from('org_invites')
         .select('id, email, role, created_at, org:organisations(name)')
         .order('created_at'),
+      db.from('vendor_onboarding').select('vendor_org_id, onboarded_at'),
     ])
     const all = must(orgs)
     return {
@@ -45,6 +46,9 @@ function AdminEnterprises() {
       vendors: all.filter((o) => o.kind === 'vendor'),
       roster: must(roster),
       invites: must(invites),
+      onboarded: new Map(
+        must(onboarding).map((o) => [o.vendor_org_id, o.onboarded_at]),
+      ),
     }
   }, [])
   const [message, setMessage] = useState<string | null>(null)
@@ -186,6 +190,53 @@ function AdminEnterprises() {
                 <td>{day(e.created_at)}</td>
               </tr>
             ))}
+          </Table>
+        )}
+      </Section>
+
+      <Section title="Vendors">
+        {data.vendors.length === 0 ? (
+          <Empty title="No vendors yet" />
+        ) : (
+          <Table head={['Vendor', 'Onboarding', '']}>
+            {data.vendors.map((v) => {
+              const at = data.onboarded.get(v.id)
+              return (
+                <tr key={v.id}>
+                  <td className="font-semibold">{v.name}</td>
+                  <td>
+                    {at ? (
+                      `Onboarded ${day(at)}: visible to every Enterprise`
+                    ) : (
+                      <span className="text-ink-2">
+                        Not onboarded: hidden from Enterprises
+                      </span>
+                    )}
+                  </td>
+                  <td className="text-right">
+                    <button
+                      type="button"
+                      className={`btn text-sm ${at ? 'btn-ghost' : 'btn-primary'}`}
+                      disabled={busy}
+                      onClick={() =>
+                        run(
+                          () =>
+                            supabase().rpc('admin_set_vendor_onboarded', {
+                              p_vendor: v.id,
+                              p_onboarded: !at,
+                            }),
+                          at
+                            ? `${v.name} withdrawn from the Enterprise directory.`
+                            : `${v.name} is now onboarded.`,
+                        )
+                      }
+                    >
+                      {at ? 'Withdraw' : 'Mark onboarded'}
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
           </Table>
         )}
       </Section>

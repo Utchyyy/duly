@@ -3,7 +3,7 @@
 export type ComplianceRow = {
   vendor_org_id: string
   vendor_name: string
-  roster_status: string
+  roster_status: string | null
   kind: string
   state: string
   claim_id: string | null
@@ -18,7 +18,7 @@ export type ComplianceRow = {
 export type VendorCompliance = {
   vendor_org_id: string
   vendor_name: string
-  roster_status: string
+  roster_status: string | null
   rows: ComplianceRow[]
   accepted: number
   needsReview: number
@@ -27,7 +27,14 @@ export type VendorCompliance = {
 }
 
 /** Company claims an Enterprise may require. DBS and right to work are checked per person. */
-export const REQUIRABLE_KINDS = ['companies_house', 'public_liability_insurance', 'iso_9001', 'chas', 'safecontractor', 'other'] as const
+export const REQUIRABLE_KINDS = [
+  'companies_house',
+  'public_liability_insurance',
+  'iso_9001',
+  'chas',
+  'safecontractor',
+  'other',
+] as const
 
 export const KIND_TEXT: Record<string, string> = {
   companies_house: 'Companies House registration',
@@ -52,7 +59,16 @@ export function groupByVendor(rows: ComplianceRow[]): VendorCompliance[] {
   for (const r of rows) {
     let v = out.find((x) => x.vendor_org_id === r.vendor_org_id)
     if (!v) {
-      v = { vendor_org_id: r.vendor_org_id, vendor_name: r.vendor_name, roster_status: r.roster_status, rows: [], accepted: 0, needsReview: 0, needsVendor: 0, complete: false }
+      v = {
+        vendor_org_id: r.vendor_org_id,
+        vendor_name: r.vendor_name,
+        roster_status: r.roster_status,
+        rows: [],
+        accepted: 0,
+        needsReview: 0,
+        needsVendor: 0,
+        complete: false,
+      }
       out.push(v)
     }
     v.rows.push(r)
@@ -60,7 +76,8 @@ export function groupByVendor(rows: ComplianceRow[]): VendorCompliance[] {
     else if (r.state === 'awaiting') v.needsReview++
     else v.needsVendor++
   }
-  for (const v of out) v.complete = v.rows.length > 0 && v.accepted === v.rows.length
+  for (const v of out)
+    v.complete = v.rows.length > 0 && v.accepted === v.rows.length
   return out
 }
 
