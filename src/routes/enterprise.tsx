@@ -11,8 +11,16 @@ export const Route = createFileRoute('/enterprise')({
 
 function EnterpriseLayout() {
   return (
-    <ConsoleShell suffix="Enterprise" nav={ENTERPRISE_NAV} roles={['owner', 'approver', 'viewer']}>
-      <Gate roles={['owner', 'approver', 'viewer']} allowSignUp={false} signInHeading="Duly Enterprise">
+    <ConsoleShell
+      suffix="Enterprise"
+      nav={ENTERPRISE_NAV}
+      roles={['owner', 'approver', 'viewer']}
+    >
+      <Gate
+        roles={['owner', 'approver', 'viewer']}
+        allowSignUp
+        signInHeading="Duly Enterprise"
+      >
         <EnterpriseOnly />
       </Gate>
     </ConsoleShell>
@@ -21,7 +29,12 @@ function EnterpriseLayout() {
 
 function EnterpriseOnly() {
   const enterprise = useEnterprise()
-  if (!enterprise) return <Empty title="You're not attached to an Enterprise yet">Ask a Duly admin to set up your organisation.</Empty>
+  if (!enterprise)
+    return (
+      <Empty title="You're not attached to an Enterprise yet">
+        Ask a Duly admin to set up your organisation.
+      </Empty>
+    )
   return (
     <div className="max-w-5xl">
       <Outlet />

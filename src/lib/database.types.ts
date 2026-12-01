@@ -1129,6 +1129,41 @@ export type Database = {
         }
         Relationships: []
       }
+      org_invites: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          invited_by: string | null
+          org_id: string
+          role: Database["public"]["Enums"]["member_role"]
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          invited_by?: string | null
+          org_id: string
+          role: Database["public"]["Enums"]["member_role"]
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          invited_by?: string | null
+          org_id?: string
+          role?: Database["public"]["Enums"]["member_role"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_invites_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       memberships: {
         Row: {
           created_at: string
@@ -2505,6 +2540,7 @@ export type Database = {
       }
       admin_set_feature: { Args: { p_key: string; p_enabled: boolean }; Returns: undefined }
       admin_create_enterprise: { Args: { p_name: string; p_owner_email: string }; Returns: string }
+      admin_cancel_invite: { Args: { p_invite: string }; Returns: undefined }
       admin_create_vendor: { Args: { p_name: string; p_admin_email: string }; Returns: string }
       job_check_mode: { Args: { p_job: string }; Returns: string }
       dispatch_board: {
