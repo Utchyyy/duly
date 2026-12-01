@@ -3,14 +3,22 @@ import { Stat } from '#/components/Shells'
 import { Badge, ErrorNote, Section, Table } from '#/components/ui'
 import { must, useLoad, when } from '#/lib/format'
 import { supabase } from '#/lib/supabase'
+import { useFeatures } from '#/lib/useFeatures'
 import { useVendor } from '#/lib/vendor'
 
 export const Route = createFileRoute('/pro/')({ component: ProToday })
 
-type TownRow = { town: string; open_shifts: number; workers: number; balance: number; status: string }
+type TownRow = {
+  town: string
+  open_shifts: number
+  workers: number
+  balance: number
+  status: string
+}
 
 function ProToday() {
   const vendor = useVendor()!
+  const { features } = useFeatures()
   const { data, error } = useLoad(async () => {
     const db = supabase()
     const start = new Date()
@@ -25,13 +33,39 @@ function ProToday() {
         .gte('scheduled_start', start.toISOString())
         .lt('scheduled_start', end.toISOString())
         .order('scheduled_start'),
-      db.from('quotes').select('id', { count: 'exact', head: true }).eq('vendor_org_id', vendor.id).eq('status', 'invited'),
-      db.from('shifts').select('id', { count: 'exact', head: true }).eq('vendor_org_id', vendor.id).eq('status', 'open'),
-      db.from('vendor_profiles').select('hourly_rate, base_lat').eq('org_id', vendor.id).maybeSingle(),
+      db
+        .from('quotes')
+        .select('id', { count: 'exact', head: true })
+        .eq('vendor_org_id', vendor.id)
+        .eq('status', 'invited'),
+      db
+        .from('shifts')
+        .select('id', { count: 'exact', head: true })
+        .eq('vendor_org_id', vendor.id)
+        .eq('status', 'open'),
+      db
+        .from('vendor_profiles')
+        .select('hourly_rate, base_lat')
+        .eq('org_id', vendor.id)
+        .maybeSingle(),
       db.rpc('demand_by_town'),
     ])
-    const org = must(await db.from('organisations').select('verification_tier').eq('id', vendor.id).single())
+    const org = must(
+      await db
+        .from('organisations')
+        .select('verification_tier')
+        .eq('id', vendor.id)
+        .single(),
+    )
+    const onboarded =
+      must(
+        await db
+          .from('vendor_onboarding')
+          .select('vendor_org_id')
+          .eq('vendor_org_id', vendor.id),
+      ).length > 0
     return {
+      onboarded,
       today: must(today),
       quotes: quotes.count ?? 0,
       open: open.count ?? 0,
@@ -41,10 +75,14 @@ function ProToday() {
     }
   }, [vendor.id])
 
+  // Search is the marketplace's. It is hidden when the marketplace is off, and a vendor Duly has onboarded is appointed by Enterprises from their
+  // directory, so being verified for search is not asked of it.
   const missing: string[] = []
-  if (data && !data.profile?.hourly_rate) missing.push('set your hourly rate')
-  if (data && !data.profile?.base_lat) missing.push('set your base postcode')
-  if (data && data.tier < 1) missing.push('get verified')
+  if (data && features.marketplace) {
+    if (!data.profile?.hourly_rate) missing.push('set your hourly rate')
+    if (!data.profile?.base_lat) missing.push('set your base postcode')
+    if (data.tier < 1 && !data.onboarded) missing.push('get verified')
+  }
 
   return (
     <div className="space-y-8">
@@ -83,7 +121,11 @@ function ProToday() {
                   <Badge value={j.status} />
                 </td>
                 <td>
-                  <Link to="/crew/$jobId" params={{ jobId: j.id }} className="link-action font-semibold text-primary">
+                  <Link
+                    to="/crew/$jobId"
+                    params={{ jobId: j.id }}
+                    className="link-action font-semibold text-primary"
+                  >
                     Job sheet
                   </Link>
                 </td>
@@ -100,7 +142,9 @@ function ProToday() {
               <td>{t.open_shifts}</td>
               <td>{t.workers}</td>
               <td>
-                <Badge value={t.status === 'Deficit' ? 'open' : 'met'}>{t.status}</Badge>
+                <Badge value={t.status === 'Deficit' ? 'open' : 'met'}>
+                  {t.status}
+                </Badge>
               </td>
             </tr>
           ))}
