@@ -2365,7 +2365,7 @@ export type Database = {
           p_org: string
           p_role: Database["public"]["Enums"]["member_role"]
         }
-        Returns: string
+        Returns: string | null
       }
       approve_brief_draft: {
         Args: {
@@ -2568,6 +2568,7 @@ export type Database = {
           duly_verified_claims: number
         }[]
       }
+      cancel_org_invite: { Args: { p_invite: string }; Returns: undefined }
       admin_cancel_invite: { Args: { p_invite: string }; Returns: undefined }
       admin_create_vendor: { Args: { p_name: string; p_admin_email: string }; Returns: string }
       job_check_mode: { Args: { p_job: string }; Returns: string }

@@ -373,7 +373,7 @@ function BuyerDashboard({
                 orgId={orgId}
                 roles={['approver', 'viewer', 'owner']}
                 canAdd={isOwner}
-                hint="Approvers can book cleans, review work and report problems. Viewers can see everything. Ask them to sign in to Duly once first."
+                hint="Approvers can book cleans, review work and report problems. Viewers can see everything. They do not need an account yet: they join when they first sign in with this email."
               />
             </Section>
           )}

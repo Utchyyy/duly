@@ -6,7 +6,9 @@ import type { Database } from '#/lib/database.types'
 import { label, must, useLoad } from '#/lib/format'
 import { supabase } from '#/lib/supabase'
 
-export const Route = createFileRoute('/admin/people')({ component: AdminPeople })
+export const Route = createFileRoute('/admin/people')({
+  component: AdminPeople,
+})
 
 type Role = Database['public']['Enums']['member_role']
 const rolesFor: Record<string, Role[]> = {
@@ -17,7 +19,14 @@ const rolesFor: Record<string, Role[]> = {
 
 function AdminPeople() {
   const { data, error, reload } = useLoad(
-    async () => must(await supabase().from('organisations').select('id, name, kind, segment, verification_tier').order('kind').order('name')),
+    async () =>
+      must(
+        await supabase()
+          .from('organisations')
+          .select('id, name, kind, segment, verification_tier')
+          .order('kind')
+          .order('name'),
+      ),
     [],
   )
   const [selected, setSelected] = useState<string>('')
@@ -29,7 +38,11 @@ function AdminPeople() {
     setBusy(true)
     setFormError(null)
     const db = supabase()
-    const { data: org, error: err } = await db.from('organisations').insert({ kind: 'vendor', name: name.trim(), segment: 'sme' }).select('id').single()
+    const { data: org, error: err } = await db
+      .from('organisations')
+      .insert({ kind: 'vendor', name: name.trim(), segment: 'sme' })
+      .select('id')
+      .single()
     if (!err && org) await db.from('vendor_profiles').insert({ org_id: org.id })
     setBusy(false)
     if (err) return setFormError(err.message)
@@ -62,8 +75,17 @@ function AdminPeople() {
           </ul>
           <div className="card space-y-2 p-4">
             <p className="text-sm font-semibold">Onboard a vendor</p>
-            <input className="field" placeholder="Company name" value={name} onChange={(e) => setName(e.target.value)} />
-            <button className="btn btn-ghost w-full" disabled={busy || !name.trim()} onClick={() => void addVendor()}>
+            <input
+              className="field"
+              placeholder="Company name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <button
+              className="btn btn-ghost w-full"
+              disabled={busy || !name.trim()}
+              onClick={() => void addVendor()}
+            >
               Create vendor
             </button>
             <ErrorNote message={formError} />
@@ -78,11 +100,13 @@ function AdminPeople() {
                 orgId={org.id}
                 roles={rolesFor[org.kind] ?? []}
                 canAdd
-                hint="They need to have signed in to Duly once with this email."
+                hint="They do not need an account yet: they join when they first sign in with this email."
               />
             </div>
           ) : (
-            <p className="text-ink-2">Choose an organisation to see and add its people.</p>
+            <p className="text-ink-2">
+              Choose an organisation to see and add its people.
+            </p>
           )}
         </div>
       </div>
