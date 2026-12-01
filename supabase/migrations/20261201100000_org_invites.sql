@@ -19,8 +19,6 @@ create index org_invites_invited_by_idx on public.org_invites (invited_by);
 alter table public.org_invites enable row level security;
 create policy "org invites readable by Duly staff" on public.org_invites for select to authenticated
   using ((select private.is_platform_admin()));
-revoke all on public.org_invites from public, anon, authenticated;
-grant select on public.org_invites to authenticated;
 create trigger audit_org_invites after insert or delete on public.org_invites for each row execute function private.audit_row('email');
 
 create function private.claim_org_invites(p_user uuid, p_email text)
