@@ -13,7 +13,7 @@ function ProTeam() {
         orgId={vendor.id}
         roles={['operative', 'dispatcher', 'vendor_admin']}
         canAdd={vendor.isAdmin}
-        hint={`Ask them to open Duly Crew (${typeof window === "undefined" ? "" : window.location.origin}/crew) and sign in once with their email first. Then add them here and assign them to jobs.`}
+        hint="Add them by email. They do not need an account yet: they join your team when they first sign in with that email (cleaners at Duly Crew, /crew). Then assign them to jobs."
       />
     </div>
   )
