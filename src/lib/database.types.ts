@@ -439,6 +439,8 @@ export type Database = {
           notes: string | null
           preferred_days: string[] | null
           preferred_start: string | null
+          preferred_end: string | null
+          summary: string | null
           schedule: Json
           version: number
           visits_per_week: number | null
@@ -452,6 +454,8 @@ export type Database = {
           notes?: string | null
           preferred_days?: string[] | null
           preferred_start?: string | null
+          preferred_end?: string | null
+          summary?: string | null
           schedule?: Json
           version: number
           visits_per_week?: number | null
@@ -465,6 +469,8 @@ export type Database = {
           notes?: string | null
           preferred_days?: string[] | null
           preferred_start?: string | null
+          preferred_end?: string | null
+          summary?: string | null
           schedule?: Json
           version?: number
           visits_per_week?: number | null
