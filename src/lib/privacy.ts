@@ -34,7 +34,7 @@ export const WHERE_IT_GOES: { who: string; what: string }[] = [
 export const HOW_LONG: { data: string; period: string }[] = [
   { data: 'Your account and profile', period: 'While your account lasts; erased when you ask and we can (see below).' },
   { data: 'Check-in and photo locations', period: 'The exact coordinates are cleared after 13 months; the time and whether you were on site are kept.' },
-  { data: 'Invitations not yet used', period: 'Until you first sign in or the invitation is withdrawn. They do not yet expire on their own; we propose to delete any still unused 12 months after they were made.' },
+  { data: 'Invitations not yet used', period: 'Until you first sign in or the invitation is withdrawn. We propose to delete any still unused 12 months after they were made.' },
   { data: 'Photos', period: 'Kept as long as an Enterprise may need them as a record of the work (we propose 24 months).' },
   { data: 'Notifications', period: '12 months.' },
   { data: 'Complaints and the visit record', period: 'Six years, the period for contract claims.' },

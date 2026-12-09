@@ -15,7 +15,7 @@ begin
   f := tests.book_job('sme'); job := (f ->> 'job')::uuid; vend := (f ->> 'vendor_org')::uuid;
 
   -- The rules start switched off.
-  select count(*) into n from public.data_retention_rules; perform tests.eq(n, 9::bigint, 'nine rules');
+  select count(*) into n from public.data_retention_rules; perform tests.eq(n, 10::bigint, 'ten rules');
   select count(*) into n from public.data_retention_rules where enabled; perform tests.eq(n, 0::bigint, 'all switched off to begin with');
   perform tests.eq((select months from public.data_retention_rules where key = 'audit_log'), 72, 'the audit log defaults to six years');
 

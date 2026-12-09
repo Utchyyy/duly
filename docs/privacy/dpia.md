@@ -46,7 +46,7 @@ An **Enterprise** (a buyer such as a soft-FM provider or multi-site organisation
 | Company claims (insurance, ISO, CHAS) and their documents | `verification_claims`, private `claim-evidence` bucket | The vendor; **every Enterprise once Duly has onboarded the vendor** (`vendor_onboarding`), and any Enterprise that lists it (never DBS or right to work); Duly | Let an Enterprise check its vendors | While valid, then the claims period |
 | Personal claims (DBS, right to work) | `verification_claims` (with a person's id) | The person; their employer; Duly | Show checks were made | Lapsed ones deleted 12 months after |
 | DBS applications | `dbs_applications` | The worker; their vendor; Duly | Track clearance | Form, notes and references cleared 12 months after the outcome |
-| Waiting invitations (email address and the role invited to) | `org_invites` | The inviting organisation's owner or vendor administrator; Duly | Let a team be built, and a vendor or Enterprise be set up, before the person has an account | Used up at first sign-in, or withdrawn; **no automatic expiry yet** (proposed: delete after 12 months, see Appendix B) |
+| Waiting invitations (email address and the role invited to) | `org_invites` | The inviting organisation's owner or vendor administrator; Duly | Let a team be built, and a vendor or Enterprise be set up, before the person has an account | Used up at first sign-in, or withdrawn; unused ones deleted after 12 months by the `stale_invitations` rule (built; switched off until Duly staff turn it on) |
 | Notifications | `notifications` | The person it is for | Tell people something needs them | 12 months; read ones 90 days |
 | AI drafting source text | `approval_queue.source` | The buyer's owners and approvers | Review the draft | Cleared 6 months after the draft is decided |
 | Audit trail | `audit_log` | Duly only | Evidence for disputes | Six years |
@@ -127,7 +127,7 @@ Likelihood and severity: L(ow), M(edium), H(igh). Residual risk is what remains 
 | 13 | Deleted data lingers in backups | M | L | Supabase backup window ⚠ | Low | Document the window in the retention schedule |
 | 14 | Switching the labour exchange back on brings worker scoring and screening | L | H | Switched off by a feature switch | Low now | A separate assessment before it is switched on |
 | 15 | Every Enterprise can open an onboarded vendor's company documents (insurance, ISO, CHAS, Companies House), which can name people, whether or not it works with that vendor | M | M | Duly decides when a vendor is onboarded and can withdraw it; only company claims (never DBS or right to work); only Enterprise members; private bucket with short-lived links; the Enterprise's decision is recorded and shown to the vendor | Medium | Tell vendors at onboarding and in the vendor terms; decide whether Enterprise reads should be logged ⚠ |
-| 16 | Waiting invitations hold an email address with no account and no expiry | L | L | Only the inviting organisation's admin and Duly can see them; used up at first sign-in; can be withdrawn | Low | Add a retention rule to delete unused ones after 12 months |
+| 16 | Waiting invitations hold an email address with no account | L | L | Only the inviting organisation's admin and Duly can see them; used up at first sign-in; can be withdrawn; the `stale_invitations` rule deletes unused ones after 12 months once switched on | Low | Switch the rule on after sign-off |
 
 ## 6. Consultation
 
@@ -158,5 +158,4 @@ Not done yet. Before the pilot: Duly's data protection lead and counsel; the anc
 - A cleaner-facing location notice and crew photo guidance (the general privacy notice, `/privacy`, is built and still marked as a draft until counsel signs it off; it needs a contact address, set with `VITE_PRIVACY_CONTACT_EMAIL`).
 - Data processing agreements with Enterprises and Vendors, and processor agreements with each sub-processor.
 - Switch the retention rules on, one at a time, after review.
-- Build a retention rule to delete waiting invitations (`org_invites`) still unused 12 months after they were made.
 - Tell vendors at onboarding that every Enterprise can open their company documents once Duly has onboarded them; decide whether those reads should be logged.

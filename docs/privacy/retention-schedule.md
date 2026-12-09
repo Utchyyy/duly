@@ -17,6 +17,7 @@ Two kinds of rule: **clear** removes the sensitive fields of a record and keeps 
 | Photo locations | 13 months | Coordinates cleared; photo, time and on-site result kept | `evidence_locations` | As above |
 | AI drafting source text | 6 months after the draft is approved or rejected | Source cleared; the draft and its outcome kept | `ai_draft_sources` | Only needed while a person reviews it; may contain third-party personal data |
 | DBS application forms | 12 months after the outcome (cleared, not cleared, withdrawn) | Form data, notes, certificate reference and update-service id cleared; outcome kept | `dbs_application_forms` | Criminal-record-check material is kept no longer than needed |
+| Unused invitations (an email address and a role, for someone with no account) | 12 months after they were made | Deleted | `stale_invitations` | An unused invitation has no continuing purpose; it is used up at first sign-in or withdrawn, and a fresh one can always be made |
 | Lapsed personal claims (DBS, right to work) | 12 months after rejection, expiry or the end of validity | Deleted | `personal_claims` | No continuing purpose |
 | Photos in storage | 24 months (proposal to agree with each Enterprise) | The **file is removed** by the storage job (daily, 04:15 UTC); the visit keeps its record that there was a photo and when, marked as removed | `evidence_photos` | The record of the work; an Enterprise may need it for a review or dispute |
 | Files nothing refers to | 1 month after nothing refers to them | The file is removed by the storage job: a claim document whose claim was deleted, a brief source document after its draft was cleared, a replaced photo | `orphan_files` | This is what makes the other rules reach the files; with nothing pointing at it a file has no purpose |
@@ -29,7 +30,6 @@ Two kinds of rule: **clear** removes the sensitive fields of a record and keeps 
 | Claim documents of **company** claims that are still referenced | While valid then six years | A rule to remove them when the claim itself is ended and archived; today a company claim's document stays as long as the claim does. (Documents of personal claims, and brief source documents, are removed through the orphan rule once their rows are deleted or cleared.) |
 | Account data (`auth.users`, `profiles`, memberships) | While the account or relationship lasts, then erase on request | **Built:** Account → Ask for my account to be erased, carried out by Duly staff (see the DPIA, 2.6). Pseudonymous ids remain in the audit trail for up to six years |
 | Visit records, issues, quotes, contracts, work schedules and frozen monthly packs | Six years after the contract ends | A rule once contracts can be ended and archived |
-| Waiting invitations (`org_invites`: email address and role) | Until first sign-in or withdrawn; proposed: delete any unused 12 months after they were made | A retention rule; today an invitation nobody uses stays until someone withdraws it (an organisation's admin or Duly) |
 | Backups | Supabase's backup window | Document the window; deleted data may persist there until it rolls off ⚠ |
 
 ## Changes made to the audit trail so this works
