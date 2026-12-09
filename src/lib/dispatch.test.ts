@@ -8,6 +8,7 @@ test('each kind of attention reads as a sentence', () => {
   assert.equal(attentionText({ ...row, attention: 'late', late_minutes: 35 }), '35 min late: nobody has checked in')
   assert.equal(attentionText({ ...row, attention: 'late', late_minutes: 125 }), '2 h 5 min late: nobody has checked in')
   assert.equal(attentionText({ ...row, attention: 'no_crew' }), 'Nobody is assigned yet')
+  assert.equal(attentionText({ ...row, attention: 'short_crew' }), 'Fewer cleaners than the contract needs')
   assert.equal(attentionText({ ...row, attention: 'crew_clash' }), 'A cleaner is on another visit at the same time')
   assert.equal(attentionText({ ...row, attention: 'overrunning', on_site_minutes: 95 }), 'Past its planned end: 1 h 35 min on site against 1 h planned')
   assert.equal(attentionText({ ...row, attention: 'held' }), 'A complaint is holding this visit')
@@ -16,7 +17,7 @@ test('each kind of attention reads as a sentence', () => {
 
 test('the summary counts each kind and the total', () => {
   const counts = attentionCounts([{ attention: 'late' }, { attention: 'late' }, { attention: 'no_crew' }, { attention: null }, { attention: 'held' }])
-  assert.deepEqual(counts, { late: 2, no_crew: 1, crew_clash: 0, overrunning: 0, held: 1, total: 4 })
+  assert.deepEqual(counts, { late: 2, no_crew: 1, short_crew: 0, crew_clash: 0, overrunning: 0, held: 1, total: 4 })
   assert.equal(attentionCounts([]).total, 0)
 })
 

@@ -144,6 +144,7 @@ function summary(c: ReturnType<typeof attentionCounts>): string {
   const parts = [
     c.late && `${c.late} late`,
     c.no_crew && `${c.no_crew} with nobody assigned`,
+    c.short_crew && `${c.short_crew} short of cleaners`,
     c.crew_clash && `${c.crew_clash} clashing`,
     c.overrunning && `${c.overrunning} overrunning`,
     c.held && `${c.held} held by a complaint`,
@@ -196,7 +197,7 @@ function VisitCard({ v, members, onChange }: { v: Visit; members: CrewMember[]; 
         </p>
       )}
       {editable ? (
-        <AssignCrew jobId={v.job_id} assigned={crew.map((c) => ({ user_id: c.user_id, role: c.role }))} members={members} onChange={onChange} quietEmpty={v.attention === 'no_crew'} collapsible startOpen={v.attention === 'no_crew' || v.attention === 'crew_clash'} />
+        <AssignCrew jobId={v.job_id} assigned={crew.map((c) => ({ user_id: c.user_id, role: c.role }))} members={members} onChange={onChange} quietEmpty={v.attention === 'no_crew'} collapsible startOpen={v.attention === 'no_crew' || v.attention === 'short_crew' || v.attention === 'crew_clash'} />
       ) : (
         <p className="text-sm text-ink-2">{crew.length > 0 ? crew.map((c) => c.name).join(', ') : 'No crew recorded'}</p>
       )}

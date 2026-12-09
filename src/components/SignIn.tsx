@@ -1,18 +1,12 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { friendlyAuthMessage } from '#/lib/authMessages'
 import { supabase } from '#/lib/supabase'
 
 type Props = {
   /** Buyers and operatives can create an account; vendor staff and admins join by invite only. */
   allowSignUp: boolean
   heading?: string
-}
-
-function friendly(message: string): string {
-  if (/rate limit/i.test(message)) {
-    return 'Too many codes have been sent in the last hour. If you have set a password, use it instead. Otherwise try again later.'
-  }
-  return message
 }
 
 export function SignIn({ allowSignUp, heading = 'Sign in' }: Props) {
@@ -23,22 +17,27 @@ export function SignIn({ allowSignUp, heading = 'Sign in' }: Props) {
   const [step, setStep] = useState<'email' | 'code'>('email')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [limited, setLimited] = useState(false)
+
+  function fail(message: string) {
+    const p = friendlyAuthMessage(message)
+    setLimited(p.limited)
+    setError(p.text)
+  }
 
   async function sendCode(e?: FormEvent) {
     e?.preventDefault()
     setBusy(true)
     setError(null)
+    setLimited(false)
     const { error: err } = await supabase().auth.signInWithOtp({
       email: email.trim(),
       options: { shouldCreateUser: allowSignUp },
     })
     setBusy(false)
     if (err) {
-      setError(
-        /rate limit/i.test(err.message) || allowSignUp
-          ? friendly(err.message)
-          : 'No account found for that email. Ask your administrator for an invite.',
-      )
+      if (/rate limit|too many|after \d+ seconds?/i.test(err.message) || allowSignUp) fail(err.message)
+      else setError('No account found for that email. Ask your administrator for an invite.')
       return
     }
     setStep('code')
@@ -70,7 +69,7 @@ export function SignIn({ allowSignUp, heading = 'Sign in' }: Props) {
       setError(
         /invalid login/i.test(err.message)
           ? 'Email or password not recognised. New here, or haven’t set a password yet? Use “Email me a code” instead.'
-          : friendly(err.message),
+          : friendlyAuthMessage(err.message).text,
       )
     }
   }
@@ -193,9 +192,24 @@ export function SignIn({ allowSignUp, heading = 'Sign in' }: Props) {
         </form>
       )}
       {error && (
-        <p className="mt-3 rounded-lg bg-alert-bg p-3 text-sm text-alert">
-          {error}
-        </p>
+        <div className="mt-3 space-y-2 rounded-lg bg-alert-bg p-3 text-sm text-alert">
+          <p>{error}</p>
+          {limited && mode === 'code' && (
+            <button
+              type="button"
+              className="btn btn-ghost w-full"
+              onClick={() => {
+                setMode('password')
+                setStep('email')
+                setCode('')
+                setError(null)
+                setLimited(false)
+              }}
+            >
+              Sign in with a password instead
+            </button>
+          )}
+        </div>
       )}
     </div>
   )

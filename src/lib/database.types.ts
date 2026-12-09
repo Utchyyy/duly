@@ -536,6 +536,7 @@ export type Database = {
       contracts: {
         Row: {
           roll_ahead_weeks: number
+          crew_size: number
           billing: string
           brief_id: string
           brief_version: number
@@ -558,6 +559,7 @@ export type Database = {
         }
         Insert: {
           roll_ahead_weeks?: number
+          crew_size?: number
           billing?: string
           brief_id: string
           brief_version: number
@@ -580,6 +582,7 @@ export type Database = {
         }
         Update: {
           roll_ahead_weeks?: number
+          crew_size?: number
           billing?: string
           brief_id?: string
           brief_version?: number
@@ -2575,6 +2578,8 @@ export type Database = {
         }[]
       }
       cancel_org_invite: { Args: { p_invite: string }; Returns: undefined }
+      set_contract_crew_size: { Args: { p_contract: string; p_size: number }; Returns: undefined }
+      rota_coverage: { Args: { p_vendor: string }; Returns: { contract_id: string; weekday: string; assigned: number; needed: number }[] }
       admin_cancel_invite: { Args: { p_invite: string }; Returns: undefined }
       admin_create_vendor: { Args: { p_name: string; p_admin_email: string }; Returns: string }
       job_check_mode: { Args: { p_job: string }; Returns: string }

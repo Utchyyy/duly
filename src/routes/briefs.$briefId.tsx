@@ -186,6 +186,7 @@ function Brief() {
               version.preferred_days?.length && version.preferred_start,
             )}
             schedules={data.schedules}
+            canDerive={parseSchedule(version.schedule).some((s) => s.areas.length > 0)}
           />
           <NewVersion
             briefId={brief.id}
@@ -924,10 +925,13 @@ function Quotes({
   currency,
   hasPattern,
   schedules,
+  canDerive,
 }: {
   quotes: QuoteRow[]
   currency: string
   hasPattern: boolean
+  /** The brief still carries timed areas, so Duly can build a schedule from it when the vendor sent none. */
+  canDerive: boolean
   schedules: {
     quote_id: string
     status: string
@@ -981,6 +985,9 @@ function Quotes({
         <div className="space-y-3">
           {submitted.map((q) => {
             const price = (q.lines ?? {}) as Price
+            const sentStatus = schedules.find((x) => x.quote_id === q.id)?.status
+            // With no price, the vendor's schedule is what an Enterprise accepts: it has to be sent unless Duly can build one from the brief.
+            const waitingForSchedule = q.total == null && !canDerive && sentStatus !== 'submitted' && sentStatus !== 'locked'
             return (
               <div key={q.id} className="card p-4">
                 <div className="flex items-start justify-between gap-3">
@@ -1066,11 +1073,16 @@ function Quotes({
                     </label>
                     <button
                       className="btn btn-primary"
-                      disabled={busy}
+                      disabled={busy || waitingForSchedule}
                       onClick={() => void accept(q.id)}
                     >
                       Accept and book
                     </button>
+                    {waitingForSchedule && (
+                      <p className="basis-full text-sm text-ink-2">
+                        Waiting for {q.vendor?.name} to send its work schedule. You can accept once it has.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
