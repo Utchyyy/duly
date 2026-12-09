@@ -15,6 +15,7 @@ import type { NavItem } from '#/lib/portal'
 import { useEnterprise } from '#/lib/useEnterprise'
 import { useFeatures } from '#/lib/useFeatures'
 import { NotificationBell } from './Notifications'
+import { VendorSwitcher } from './VendorSwitcher'
 
 function Wordmark({ suffix, light }: { suffix?: string; light?: boolean }) {
   return (
@@ -108,11 +109,14 @@ export function ConsoleShell({
   suffix,
   nav,
   roles,
+  switcher,
   children,
 }: {
   suffix: string
   nav: NavItem[]
   roles: Role[]
+  /** Shown under the wordmark, e.g. the company switcher in Pro. */
+  switcher?: ReactNode
   children: ReactNode
 }) {
   const { memberships } = useAuth()
@@ -137,6 +141,7 @@ export function ConsoleShell({
             <AccountButton light />
           </div>
         </div>
+        {items.length > 0 && switcher}
         {items.length > 0 && (
           <button
             type="button"
@@ -241,6 +246,7 @@ export function PortalShell({
         suffix="Pro"
         nav={visibleNav(PRO_NAV, features)}
         roles={['vendor_admin', 'dispatcher']}
+        switcher={<VendorSwitcher />}
       >
         {body}
       </ConsoleShell>

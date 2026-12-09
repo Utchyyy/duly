@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute } from '@tanstack/react-router'
 import { Gate } from '#/components/Gate'
 import { ConsoleShell, Empty } from '#/components/Shells'
+import { VendorSwitcher } from '#/components/VendorSwitcher'
 import { PRO_NAV, visibleNav } from '#/lib/portal'
 import { useFeatures } from '#/lib/useFeatures'
 import { useVendor } from '#/lib/vendor'
@@ -19,6 +20,7 @@ function ProLayout() {
       suffix="Pro"
       nav={visible}
       roles={['vendor_admin', 'dispatcher']}
+      switcher={<VendorSwitcher />}
     >
       <Gate
         roles={['vendor_admin', 'dispatcher']}
