@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { firstCleanDefault, windowMinutes } from './schedule.ts'
+import { firstCleanDefault, scheduleSummary, windowMinutes } from './schedule.ts'
 
 test('a window within the day', () => {
   assert.equal(windowMinutes('09:00', '11:30'), 150)
@@ -29,4 +29,10 @@ test('with no days or no start time it is tomorrow, at 09:00 unless the brief sa
   assert.equal(firstCleanDefault(null, null, wed), '2026-12-10T09:00')
   assert.equal(firstCleanDefault([], '', wed), '2026-12-10T09:00')
   assert.equal(firstCleanDefault(null, '18:00', wed), '2026-12-10T18:00')
+})
+
+test('a timed schedule folds into plain summary lines, with the standards and no minutes', () => {
+  const schedule = [{ name: 'Clinical', areas: [{ id: 'a1', name: 'Surgery', minutes: 60, standards: [{ id: 's1', text: 'Floors clean' }, { id: 's2', text: ' Surfaces wiped ' }] }, { id: 'a2', name: 'Reception', minutes: 30, standards: [] }] }]
+  assert.equal(scheduleSummary(schedule), 'Clinical: Surgery (Floors clean; Surfaces wiped)\nClinical: Reception')
+  assert.equal(scheduleSummary([]), '')
 })

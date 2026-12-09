@@ -52,5 +52,7 @@ export async function runBriefDraft(call: DraftCall): Promise<{ id: string }> {
       return data.id
     },
   }
-  return createBriefDraft(deps, { orgId: call.orgId, text: call.text, filePath: call.filePath })
+  // An Enterprise sets no times for areas, so its draft is not asked for any.
+  const { data: org } = await db.from('organisations').select('segment').eq('id', call.orgId).maybeSingle()
+  return createBriefDraft(deps, { orgId: call.orgId, text: call.text, filePath: call.filePath, timed: org?.segment !== 'enterprise' })
 }

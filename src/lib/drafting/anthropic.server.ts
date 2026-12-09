@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { BRIEF_DRAFT_JSON_SCHEMA, DraftError } from './brief-draft.ts'
 import type { Generated, GenerateParams } from './create-draft.ts'
-import { DOCUMENT_ONLY_REQUEST, SYSTEM_PROMPT, materialText } from './prompt.ts'
+import { DOCUMENT_ONLY_REQUEST, materialText, systemPrompt } from './prompt.ts'
 
 /** Server only: reads ANTHROPIC_API_KEY. The browser never sees the key or calls the model. */
 export const DEFAULT_MODEL = 'claude-opus-5-5'
@@ -43,7 +43,7 @@ export function anthropicGenerator(options: { apiKey?: string; model?: string } 
         max_tokens: 16_000,
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
-        system: SYSTEM_PROMPT,
+        system: systemPrompt(params.timed !== false),
         output_config: { effort: 'medium', format: { type: 'json_schema', schema: BRIEF_DRAFT_JSON_SCHEMA } },
         messages: [{ role: 'user', content: contentFor(params) }],
       })
