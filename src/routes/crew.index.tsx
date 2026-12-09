@@ -5,6 +5,7 @@ import { InstallCard } from '#/components/CrewDevice'
 import { MyChecks, ShiftOffers } from '#/components/CrewExtras'
 import { Empty, SignedInAs } from '#/components/Shells'
 import { Badge, ErrorNote } from '#/components/ui'
+import { orderCrewJobs } from '#/lib/crew/jobOrder'
 import { friendlyError } from '#/lib/crew/outbox'
 import { useAuth } from '#/lib/auth'
 import { supabase } from '#/lib/supabase'
@@ -18,6 +19,7 @@ type Assignment = {
     status: string
     scheduled_start: string
     scheduled_end: string
+    site: { name: string; town: string | null } | null
   } | null
 }
 
@@ -33,9 +35,8 @@ function CrewHome() {
     setLoadError(null)
     supabase()
       .from('job_assignments')
-      .select('role, job:jobs(id, status, scheduled_start, scheduled_end)')
+      .select('role, job:jobs(id, status, scheduled_start, scheduled_end, site:sites(name, town))')
       .eq('user_id', session.user.id)
-      .order('created_at', { ascending: false })
       .then(
         ({ data, error }) => {
           // A failed load is not "no jobs": with no signal, say so rather than tell someone they have no work.
@@ -47,6 +48,7 @@ function CrewHome() {
   }, [session?.user.id, attempt])
 
   if (!hasWorkerRecord && !isOperative) return <JoinCrew onDone={refresh} />
+  const ordered = orderCrewJobs(assignments ?? [])
 
   return (
     <div className="space-y-6">
@@ -69,35 +71,47 @@ function CrewHome() {
           When your company assigns you a job it will appear here.
         </Empty>
       ) : (
-        <ul className="space-y-3">
-          {assignments.map((a) =>
-            a.job ? (
-              <li key={a.job.id}>
-                <Link
-                  to="/crew/$jobId"
-                  params={{ jobId: a.job.id }}
-                  className="card flex items-center justify-between gap-3 p-4"
-                >
-                  <div>
-                    <p className="font-semibold">
-                      {new Date(a.job.scheduled_start).toLocaleString('en-GB', {
-                        weekday: 'short',
-                        day: 'numeric',
-                        month: 'short',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </p>
-                    <p className="text-sm text-ink-2">
-                      {a.role === 'lead' ? 'Lead' : 'Crew'}
-                    </p>
-                  </div>
-                  <Badge value={a.job.status} />
-                </Link>
-              </li>
-            ) : null,
+        <div className="space-y-6">
+          {[
+            { title: 'Coming up', rows: ordered.upcoming },
+            { title: 'Earlier', rows: ordered.earlier },
+          ].map((g) =>
+            g.rows.length === 0 ? null : (
+              <section key={g.title} className="space-y-3">
+                {ordered.upcoming.length > 0 && ordered.earlier.length > 0 && <h2 className="text-lg">{g.title}</h2>}
+                <ul className="space-y-3">
+                  {g.rows.map((a) =>
+                    a.job ? (
+                      <li key={a.job.id}>
+                        <Link to="/crew/$jobId" params={{ jobId: a.job.id }} className="card flex items-center justify-between gap-3 p-4">
+                          <div>
+                            <p className="font-semibold">
+                              {new Date(a.job.scheduled_start).toLocaleString('en-GB', {
+                                weekday: 'short',
+                                day: 'numeric',
+                                month: 'short',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </p>
+                            {a.job.site && (
+                              <p className="text-sm">
+                                {a.job.site.name}
+                                {a.job.site.town ? `, ${a.job.site.town}` : ''}
+                              </p>
+                            )}
+                            <p className="text-sm text-ink-2">{a.role === 'lead' ? 'Lead' : 'Crew'}</p>
+                          </div>
+                          <Badge value={a.job.status} />
+                        </Link>
+                      </li>
+                    ) : null,
+                  )}
+                </ul>
+              </section>
+            ),
           )}
-        </ul>
+        </div>
       )}
       {hasWorkerRecord && <ShiftOffers />}
       {hasWorkerRecord && <MyChecks />}
