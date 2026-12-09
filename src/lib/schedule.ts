@@ -121,3 +121,15 @@ export function firstCleanDefault(days: string[] | null | undefined, start: stri
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${time}`
 }
+
+/** The areas of a timed schedule as plain lines for a summary: "Section: Area (standard; standard)". No minutes. Mirrors private.schedule_summary in the database. */
+export function scheduleSummary(schedule: Schedule): string {
+  const lines: string[] = []
+  for (const sec of schedule) {
+    for (const a of sec.areas) {
+      const standards = a.standards.map((st) => st.text.trim()).filter(Boolean)
+      lines.push(`${sec.name.trim() || 'Areas'}: ${a.name.trim() || 'Area'}${standards.length ? ` (${standards.join('; ')})` : ''}`)
+    }
+  }
+  return lines.join('\n').slice(0, 4000)
+}

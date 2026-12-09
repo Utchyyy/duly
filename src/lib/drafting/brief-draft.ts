@@ -157,7 +157,8 @@ function textList(value: unknown, count: number, max: number): string[] {
  * a "price" the model volunteered goes nowhere), text is cleaned and limited, numbers are clamped.
  * Throws DraftError('unusable') if no cleaning area is left.
  */
-export function sanitiseDraft(raw: unknown): BriefDraft {
+export function sanitiseDraft(raw: unknown, opts: { timed?: boolean } = {}): BriefDraft {
+  const timed = opts.timed !== false
   const input = record(raw)
   const sectionsIn = Array.isArray(input.sections) ? input.sections : []
   const assumptions = textList(input.assumptions, LIMITS.notes, LIMITS.noteText)
@@ -174,15 +175,15 @@ export function sanitiseDraft(raw: unknown): BriefDraft {
       const area = record(a)
       const name = clean(area.name, LIMITS.areaName)
       if (!name) continue
-      const stated = area.minutes_source === 'stated'
+      const stated = timed && area.minutes_source === 'stated'
       const minutes = Math.round(Number(area.minutes))
       const usable = Number.isFinite(minutes) && minutes >= LIMITS.minMinutes
       const type = clean(area.area_type, 40).toLowerCase()
       areas.push({
         name,
         area_type: (AREA_TYPES as readonly string[]).includes(type) ? type : null,
-        minutes: usable ? Math.min(minutes, LIMITS.maxMinutes) : LIMITS.defaultMinutes,
-        minutes_source: stated && usable ? 'stated' : 'estimated',
+        minutes: timed && usable ? Math.min(minutes, LIMITS.maxMinutes) : LIMITS.defaultMinutes,
+        minutes_source: timed && stated && usable ? 'stated' : 'estimated',
         standards: textList(area.standards, LIMITS.standards, LIMITS.standardText),
       })
       total += 1

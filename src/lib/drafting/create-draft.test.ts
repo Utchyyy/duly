@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { DraftError } from './brief-draft.ts'
 import type { BriefDraft } from './brief-draft.ts'
 import { createBriefDraft, mimeFor } from './create-draft.ts'
+import { systemPrompt } from './prompt.ts'
 import type { DraftDeps, GenerateParams, SourceFile } from './create-draft.ts'
 
 const ORG = '11111111-1111-4111-8111-111111111111'
@@ -120,4 +121,27 @@ test('file types map to what the model can read', () => {
   assert.equal(mimeFor('a/b.txt'), 'text/plain')
   assert.equal(mimeFor('a/b.svg'), null)
   assert.equal(mimeFor('a/noext'), null)
+})
+
+test('an Enterprise draft is not asked for times, and what is queued carries only placeholders', async () => {
+  const { deps, calls } = setup()
+  await createBriefDraft(deps, { orgId: ORG, text: 'Clean the hall weekly.', timed: false })
+  assert.equal(calls.generate[0]!.timed, false)
+  const area = calls.queued[0]!.draft.sections[0]!.areas[0]!
+  assert.equal(area.minutes_source, 'estimated')
+  assert.notEqual(area.minutes, 20)
+})
+
+test('any other client is asked for times as before', async () => {
+  const { deps, calls } = setup()
+  await createBriefDraft(deps, { orgId: ORG, text: 'Clean the hall weekly.' })
+  assert.equal(calls.generate[0]!.timed, true)
+  assert.equal(calls.queued[0]!.draft.sections[0]!.areas[0]!.minutes, 20)
+})
+
+test('the prompt asks for minutes only when the client sets times', () => {
+  assert.match(systemPrompt(true), /estimate a realistic number of minutes/)
+  assert.doesNotMatch(systemPrompt(false), /estimate a realistic number of minutes/)
+  assert.match(systemPrompt(false), /sets no times for areas/)
+  assert.equal(systemPrompt(false).includes('Never include prices'), true)
 })

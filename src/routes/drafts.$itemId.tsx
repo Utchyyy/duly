@@ -165,8 +165,8 @@ function Review({ item, sites, initial }: { item: Item; sites: { id: string; nam
 
       <div className="card space-y-2 bg-tint/50 p-4 text-sm">
         <p>
-          <strong>Drafted by AI</strong> from {sourceLabel(item.source)}. It can misread or guess, so check the site, days, areas and
-          minutes before you approve.
+          <strong>Drafted by AI</strong> from {sourceLabel(item.source)}. It can misread or guess, so check the site, days, areas
+          {enterprise ? '' : ' and minutes'} before you approve.
         </p>
         {enterprise ? (
           <p className="text-ink-2">
@@ -253,8 +253,8 @@ function Review({ item, sites, initial }: { item: Item; sites: { id: string; nam
         </Field>
       </Section>
 
-      <Section title={`What gets cleaned · ${totals.areas} areas, ${hoursLabel(totals.minutes)} a visit`}>
-        {totals.estimated > 0 && (
+      <Section title={enterprise ? `What gets cleaned · ${totals.areas} areas` : `What gets cleaned · ${totals.areas} areas, ${hoursLabel(totals.minutes)} a visit`}>
+        {!enterprise && totals.estimated > 0 && (
           <p className="text-sm text-ink-2">
             {totals.estimated} {totals.estimated === 1 ? 'area has' : 'areas have'} minutes the AI estimated. You can change every area, minute and standard in the brief builder
             next.
@@ -269,8 +269,8 @@ function Review({ item, sites, initial }: { item: Item; sites: { id: string; nam
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="font-medium">{a.name}</p>
                     <p className="flex shrink-0 items-center gap-2 text-sm text-ink-2">
-                      {a.minutes} min
-                      {a.minutes_source === 'estimated' && <Badge value="estimated">Estimated</Badge>}
+                      {enterprise ? null : `${a.minutes} min`}
+                      {!enterprise && a.minutes_source === 'estimated' && <Badge value="estimated">Estimated</Badge>}
                     </p>
                   </div>
                   {a.standards.length > 0 ? (

@@ -12,6 +12,7 @@ import {
   hoursLabel,
   newId,
   parseSchedule,
+  scheduleSummary,
   totalMinutes,
   windowMinutes,
 } from '#/lib/schedule'
@@ -194,14 +195,26 @@ function Brief() {
           <NewVersion
             briefId={brief.id}
             version={version.version}
-            carry={{
-              schedule: version.schedule,
-              preferred_days: version.preferred_days,
-              preferred_start: version.preferred_start,
-              preferred_end: version.preferred_end,
-              summary: version.summary,
-              notes: version.notes,
-            }}
+            carry={
+              brief.org?.segment === 'enterprise'
+                ? {
+                    // An Enterprise's brief is a summary and a window: a new version never copies timed areas forward, it keeps what they said as words.
+                    schedule: [],
+                    preferred_days: version.preferred_days,
+                    preferred_start: version.preferred_start,
+                    preferred_end: version.preferred_end,
+                    summary: [version.summary, version.summary ? null : scheduleSummary(parseSchedule(version.schedule))].filter(Boolean).join('\n') || null,
+                    notes: version.notes,
+                  }
+                : {
+                    schedule: version.schedule,
+                    preferred_days: version.preferred_days,
+                    preferred_start: version.preferred_start,
+                    preferred_end: version.preferred_end,
+                    summary: version.summary,
+                    notes: version.notes,
+                  }
+            }
             onDone={reload}
           />
         </>
@@ -1204,7 +1217,7 @@ function EnterpriseEditor({
   async function save(): Promise<boolean> {
     setBusy(true)
     setError(null)
-    // The areas and standards of an older draft are left as they are; the vendor's work schedule is what the crew follow.
+    // An Enterprise's brief carries no timed areas (older drafts were folded into the summary); the vendor's work schedule is what the crew follow.
     const { error: err } = await supabase()
       .from('brief_versions')
       .update({

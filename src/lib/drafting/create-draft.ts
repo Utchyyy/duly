@@ -12,7 +12,7 @@ export const SOURCE_TYPES = {
 export type SourceMime = (typeof SOURCE_TYPES)[keyof typeof SOURCE_TYPES]
 
 export type SourceFile = { path: string; mime: SourceMime; bytes: Uint8Array }
-export type GenerateParams = { text: string; file: SourceFile | null }
+export type GenerateParams = { text: string; file: SourceFile | null; /** False for an Enterprise: no times are asked for. Default true. */ timed?: boolean }
 export type Generated = { raw: unknown; model: string; usage?: { input_tokens: number; output_tokens: number } }
 
 /** Everything the pipeline touches outside itself. The real ones live in run-draft.server.ts. */
@@ -28,7 +28,7 @@ export type DraftDeps = {
   now: () => Date
 }
 
-export type DraftRequest = { orgId: string; text?: string; filePath?: string }
+export type DraftRequest = { orgId: string; text?: string; filePath?: string; /** False for an Enterprise's draft: minutes are not asked for and are placeholders. Default true. */ timed?: boolean }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -62,8 +62,9 @@ export async function createBriefDraft(deps: DraftDeps, req: DraftRequest): Prom
   }
 
   const file = filePath ? await deps.download(filePath) : null
-  const generated = await deps.generate({ text, file })
-  const draft = sanitiseDraft(generated.raw)
+  const timed = req.timed !== false
+  const generated = await deps.generate({ text, file, timed })
+  const draft = sanitiseDraft(generated.raw, { timed })
 
   const id = await deps.addToQueue({
     org_id: req.orgId,

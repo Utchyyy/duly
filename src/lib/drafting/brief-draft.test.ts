@@ -158,3 +158,11 @@ test('fixture: the largest draft the sanitiser allows matches the one the databa
   assert.equal(draftTotals(max).areas, LIMITS.areas)
   fixture('sanitised-max-draft.json', max)
 })
+
+test('for an Enterprise no minutes are kept: whatever the model says, every area carries the placeholder as an estimate', () => {
+  const out = sanitiseDraft({ title: 'T', sections: [{ name: 'S', areas: [{ name: 'Hall', minutes: 45, minutes_source: 'stated', standards: ['Floor clean'] }] }] }, { timed: false })
+  assert.equal(out.sections[0]!.areas[0]!.minutes, LIMITS.defaultMinutes)
+  assert.equal(out.sections[0]!.areas[0]!.minutes_source, 'estimated')
+  const timed = sanitiseDraft({ title: 'T', sections: [{ name: 'S', areas: [{ name: 'Hall', minutes: 45, minutes_source: 'stated', standards: [] }] }] })
+  assert.equal(timed.sections[0]!.areas[0]!.minutes, 45)
+})
