@@ -14,10 +14,10 @@ function ProRota() {
   const vendor = useVendor()!
   const { data, error, reload } = useLoad(async () => {
     const db = supabase()
-    const [contracts, slots, members, leave, away] = await Promise.all([
+    const [contracts, slots, members, leave, away, coverage] = await Promise.all([
       db
         .from('contracts')
-        .select('id, roll_ahead_weeks, ends_on, buyer:organisations!contracts_buyer_org_id_fkey(name), site:sites(name, town)')
+        .select('id, roll_ahead_weeks, crew_size, ends_on, buyer:organisations!contracts_buyer_org_id_fkey(name), site:sites(name, town)')
         .eq('vendor_org_id', vendor.id)
         .eq('status', 'active')
         .order('created_at', { ascending: false }),
@@ -25,8 +25,9 @@ function ProRota() {
       db.rpc('org_member_emails', { p_org: vendor.id }),
       db.from('crew_leave').select('id, user_id, starts_on, ends_on, note').eq('vendor_org_id', vendor.id).order('starts_on'),
       db.from('crew_unavailable_days').select('user_id, weekday').eq('vendor_org_id', vendor.id),
+      db.rpc('rota_coverage', { p_vendor: vendor.id }),
     ])
-    return { contracts: must(contracts), slots: must(slots), cleaners: must(members).filter((m) => m.role === 'operative'), leave: must(leave), away: must(away) }
+    return { contracts: must(contracts), slots: must(slots), cleaners: must(members).filter((m) => m.role === 'operative'), leave: must(leave), away: must(away), coverage: must(coverage) }
   }, [vendor.id])
 
   if (error && !data) return <ErrorNote message={error} />
@@ -73,6 +74,7 @@ function ProRota() {
               contract={c}
               clientName={c.buyer?.name ?? 'Client'}
               slots={data.slots.filter((s) => s.contract_id === c.id)}
+              coverage={data.coverage.filter((v) => v.contract_id === c.id)}
               cleaners={data.cleaners.map((m) => ({ id: m.user_id, name: m.full_name || m.email }))}
               nameOf={nameOf}
               onChange={reload}
@@ -84,10 +86,11 @@ function ProRota() {
   )
 }
 
-type Contract = { id: string; roll_ahead_weeks: number; ends_on: string | null }
+type Contract = { id: string; roll_ahead_weeks: number; crew_size: number; ends_on: string | null }
+type Coverage = { weekday: string; assigned: number; needed: number }
 type Slot = { id: string; user_id: string; weekday: string; role: string }
 
-function ContractRota({ contract, clientName, slots, cleaners, nameOf, onChange }: { contract: Contract; clientName: string; slots: Slot[]; cleaners: { id: string; name: string }[]; nameOf: (id: string) => string; onChange: () => void }) {
+function ContractRota({ contract, clientName, slots, coverage, cleaners, nameOf, onChange }: { contract: Contract; clientName: string; slots: Slot[]; coverage: Coverage[]; cleaners: { id: string; name: string }[]; nameOf: (id: string) => string; onChange: () => void }) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
@@ -139,11 +142,29 @@ function ContractRota({ contract, clientName, slots, cleaners, nameOf, onChange 
         </Field>
         <p className="max-w-md text-sm text-ink-2">{rollingText(contract.roll_ahead_weeks)}</p>
       </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Field label="Cleaners on each visit" htmlFor={`crew-${contract.id}`}>
+          <select
+            id={`crew-${contract.id}`}
+            className="field"
+            value={contract.crew_size}
+            disabled={busy}
+            onChange={(e) => void run(() => supabase().rpc('set_contract_crew_size', { p_contract: contract.id, p_size: Number(e.target.value) }), 'Crew size saved.')}
+          >
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <p className="max-w-md text-sm text-ink-2">Each weekday below shows how many of these are on the rota. A visit with fewer on it is flagged on the Dispatch board.</p>
+      </div>
       <ErrorNote message={problem} />
       {note && <p className="rounded-lg bg-tint p-3 text-sm text-primary">{note}</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {WEEKDAYS.map((d) => (
-          <DayCell key={d} contractId={contract.id} day={d} slots={byDay[d]} cleaners={cleaners} nameOf={nameOf} busy={busy} run={run} />
+          <DayCell key={d} contractId={contract.id} day={d} slots={byDay[d]} cover={coverage.find((v) => v.weekday === d) ?? null} cleaners={cleaners} nameOf={nameOf} busy={busy} run={run} />
         ))}
       </div>
     </div>
@@ -153,6 +174,7 @@ function ContractRota({ contract, clientName, slots, cleaners, nameOf, onChange 
 function DayCell({
   contractId,
   day,
+  cover,
   slots,
   cleaners,
   nameOf,
@@ -161,6 +183,7 @@ function DayCell({
 }: {
   contractId: string
   day: Weekday
+  cover: Coverage | null
   slots: Slot[]
   cleaners: { id: string; name: string }[]
   nameOf: (id: string) => string
@@ -173,6 +196,12 @@ function DayCell({
   return (
     <div className="space-y-2 rounded-xl border border-line p-3">
       <h3 className="text-base">{WEEKDAY_LABEL[day]}</h3>
+      {cover && (
+        <p className={`text-sm font-medium ${cover.assigned < cover.needed ? 'text-alert' : 'text-primary'}`}>
+          {cover.assigned} of {cover.needed} cleaner{cover.needed === 1 ? '' : 's'}
+          {cover.assigned < cover.needed ? ' · short' : ''}
+        </p>
+      )}
       {slots.length === 0 ? (
         <p className="text-sm text-ink-2">Nobody yet</p>
       ) : (

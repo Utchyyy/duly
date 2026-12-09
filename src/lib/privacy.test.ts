@@ -16,6 +16,13 @@ test('every part of the notice says something, and the notice is still marked as
   assert.equal(NOTICE_STATUS, 'draft')
 })
 
+test('the notice says who sees invitations and vendors\' company documents', () => {
+  const held = WHAT_WE_HOLD.map((w) => `${w.who} ${w.data}`).join(' ')
+  assert.match(held, /invited before they have signed in/)
+  assert.match(held, /every Enterprise on Duly can open these company documents/)
+  assert.match(HOW_LONG.map((h) => h.data).join(' '), /Invitations not yet used/)
+})
+
 test('the notice does not invent a contact address', () => {
   assert.equal(privacyContact(), null)
 })

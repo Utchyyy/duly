@@ -29,6 +29,7 @@ Two kinds of rule: **clear** removes the sensitive fields of a record and keeps 
 | Claim documents of **company** claims that are still referenced | While valid then six years | A rule to remove them when the claim itself is ended and archived; today a company claim's document stays as long as the claim does. (Documents of personal claims, and brief source documents, are removed through the orphan rule once their rows are deleted or cleared.) |
 | Account data (`auth.users`, `profiles`, memberships) | While the account or relationship lasts, then erase on request | **Built:** Account → Ask for my account to be erased, carried out by Duly staff (see the DPIA, 2.6). Pseudonymous ids remain in the audit trail for up to six years |
 | Visit records, issues, quotes, contracts, work schedules and frozen monthly packs | Six years after the contract ends | A rule once contracts can be ended and archived |
+| Waiting invitations (`org_invites`: email address and role) | Until first sign-in or withdrawn; proposed: delete any unused 12 months after they were made | A retention rule; today an invitation nobody uses stays until someone withdraws it (an organisation's admin or Duly) |
 | Backups | Supabase's backup window | Document the window; deleted data may persist there until it rolls off ⚠ |
 
 ## Changes made to the audit trail so this works

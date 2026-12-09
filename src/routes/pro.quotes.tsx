@@ -144,6 +144,9 @@ function ProQuotes() {
                     </div>
                   ))}
                 </details>
+                {enterprise && q.status !== 'accepted' && q.status !== 'declined' && data.schedules.find((x) => x.quote_id === q.id)?.status !== 'submitted' && data.schedules.find((x) => x.quote_id === q.id)?.status !== 'locked' && windowMinutes(v?.preferred_start, v?.preferred_end) !== null && sched.length === 0 && (
+                  <p className="text-sm text-alert">The Enterprise can only accept once you have sent your work schedule. Build it and send it below.</p>
+                )}
                 <WorkScheduleLink
                   quoteId={q.id}
                   status={

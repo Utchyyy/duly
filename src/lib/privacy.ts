@@ -17,6 +17,8 @@ export const WHAT_WE_HOLD: { who: string; data: string }[] = [
   { who: 'Staff of a cleaning company (vendor)', data: 'Your email, name, role and what you changed.' },
   { who: 'Cleaners', data: 'Your name, phone and email; which visits you are on; the time and place you checked in and out; the checklist you ticked; and the photos you took, with when and where.' },
   { who: 'People in the labour pool (switched off for now)', data: 'Your name, phone, home town, availability, DBS status and the screening scores you gave yourself.' },
+  { who: 'People invited before they have signed in', data: 'Your email address and the role you were invited to, held until you first sign in (it then becomes your membership) or the invitation is withdrawn. The administrator who invited you and Duly can see it.' },
+  { who: 'Vendors’ company documents', data: 'Insurance, ISO, CHAS and Companies House evidence a vendor chooses to upload, which can name people. Once Duly has onboarded a vendor, every Enterprise on Duly can open these company documents and accept or reject them as its own check. Personal checks (DBS, right to work) are never shown to Enterprises.' },
   { who: 'People named in a complaint or seen in a photo', data: 'Whatever the complaint or photo happens to contain.' },
   { who: 'People about whom a safeguarding concern is raised', data: 'The description the reporter typed. Only the reporter and Duly can see it.' },
 ]
@@ -32,6 +34,7 @@ export const WHERE_IT_GOES: { who: string; what: string }[] = [
 export const HOW_LONG: { data: string; period: string }[] = [
   { data: 'Your account and profile', period: 'While your account lasts; erased when you ask and we can (see below).' },
   { data: 'Check-in and photo locations', period: 'The exact coordinates are cleared after 13 months; the time and whether you were on site are kept.' },
+  { data: 'Invitations not yet used', period: 'Until you first sign in or the invitation is withdrawn. They do not yet expire on their own; we propose to delete any still unused 12 months after they were made.' },
   { data: 'Photos', period: 'Kept as long as an Enterprise may need them as a record of the work (we propose 24 months).' },
   { data: 'Notifications', period: '12 months.' },
   { data: 'Complaints and the visit record', period: 'Six years, the period for contract claims.' },

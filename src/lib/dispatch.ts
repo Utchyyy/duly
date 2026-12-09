@@ -2,7 +2,7 @@
 // (`dispatch_board`); this only turns its rows into plain words and groups them by day. It never ranks or re-sorts them.
 import { minutesText } from './measures.ts'
 
-export type Attention = 'late' | 'no_crew' | 'crew_clash' | 'overrunning' | 'held'
+export type Attention = 'late' | 'no_crew' | 'short_crew' | 'crew_clash' | 'overrunning' | 'held'
 
 export type BoardLike = {
   attention: string | null
@@ -18,6 +18,8 @@ export function attentionText(r: BoardLike): string {
       return `${minutesText(r.late_minutes)} late: nobody has checked in`
     case 'no_crew':
       return 'Nobody is assigned yet'
+    case 'short_crew':
+      return 'Fewer cleaners than the contract needs'
     case 'crew_clash':
       return 'A cleaner is on another visit at the same time'
     case 'overrunning':
@@ -31,7 +33,7 @@ export function attentionText(r: BoardLike): string {
 
 /** Counts of each kind of attention, for the summary tiles. */
 export function attentionCounts(rows: { attention: string | null }[]): Record<Attention, number> & { total: number } {
-  const out = { late: 0, no_crew: 0, crew_clash: 0, overrunning: 0, held: 0, total: 0 }
+  const out = { late: 0, no_crew: 0, short_crew: 0, crew_clash: 0, overrunning: 0, held: 0, total: 0 }
   for (const r of rows) {
     if (r.attention && r.attention in out) {
       out[r.attention as Attention] += 1

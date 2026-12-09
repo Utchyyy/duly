@@ -43,9 +43,10 @@ An **Enterprise** (a buyer such as a soft-FM provider or multi-site organisation
 | Photos with location | `evidence` rows; files in the private `evidence` bucket | Parties to the job | The record of the work | Coordinates cleared after 13 months; files removed after the agreed period by the storage job (proposed 24 months; the visit keeps a record that there was a photo) |
 | Checklist ticks and verdicts | `plan_results`, `area_results` | Parties to the job | Show what was done and judged | With the visit record |
 | Complaints | `issues` | Parties to the job; safeguarding: only the reporter and Duly | Resolve problems, evidence disputes | Six years (contract claims) |
-| Company claims (insurance, ISO, CHAS) and their documents | `verification_claims`, private `claim-evidence` bucket | The vendor; Enterprises that list it (not DBS or right to work); Duly | Let an Enterprise check its vendors | While valid, then the claims period |
+| Company claims (insurance, ISO, CHAS) and their documents | `verification_claims`, private `claim-evidence` bucket | The vendor; **every Enterprise once Duly has onboarded the vendor** (`vendor_onboarding`), and any Enterprise that lists it (never DBS or right to work); Duly | Let an Enterprise check its vendors | While valid, then the claims period |
 | Personal claims (DBS, right to work) | `verification_claims` (with a person's id) | The person; their employer; Duly | Show checks were made | Lapsed ones deleted 12 months after |
 | DBS applications | `dbs_applications` | The worker; their vendor; Duly | Track clearance | Form, notes and references cleared 12 months after the outcome |
+| Waiting invitations (email address and the role invited to) | `org_invites` | The inviting organisation's owner or vendor administrator; Duly | Let a team be built, and a vendor or Enterprise be set up, before the person has an account | Used up at first sign-in, or withdrawn; **no automatic expiry yet** (proposed: delete after 12 months, see Appendix B) |
 | Notifications | `notifications` | The person it is for | Tell people something needs them | 12 months; read ones 90 days |
 | AI drafting source text | `approval_queue.source` | The buyer's owners and approvers | Review the draft | Cleared 6 months after the draft is decided |
 | Audit trail | `audit_log` | Duly only | Evidence for disputes | Six years |
@@ -125,6 +126,8 @@ Likelihood and severity: L(ow), M(edium), H(igh). Residual risk is what remains 
 | 12 | Unauthorised access to an account | L | H | One-time email codes; vendor staff and admins are invite-only; roles come from memberships | Low | Consider extra checks for Duly admin accounts |
 | 13 | Deleted data lingers in backups | M | L | Supabase backup window ⚠ | Low | Document the window in the retention schedule |
 | 14 | Switching the labour exchange back on brings worker scoring and screening | L | H | Switched off by a feature switch | Low now | A separate assessment before it is switched on |
+| 15 | Every Enterprise can open an onboarded vendor's company documents (insurance, ISO, CHAS, Companies House), which can name people, whether or not it works with that vendor | M | M | Duly decides when a vendor is onboarded and can withdraw it; only company claims (never DBS or right to work); only Enterprise members; private bucket with short-lived links; the Enterprise's decision is recorded and shown to the vendor | Medium | Tell vendors at onboarding and in the vendor terms; decide whether Enterprise reads should be logged ⚠ |
+| 16 | Waiting invitations hold an email address with no account and no expiry | L | L | Only the inviting organisation's admin and Duly can see them; used up at first sign-in; can be withdrawn | Low | Add a retention rule to delete unused ones after 12 months |
 
 ## 6. Consultation
 
@@ -147,6 +150,7 @@ Not done yet. Before the pilot: Duly's data protection lead and counsel; the anc
 4. Is a six-year audit-trail period acceptable, and is keeping pseudonymous ids after an erasure request defensible?
 5. Which transfer mechanism covers Resend and Anthropic, and what are Vercel's region and terms?
 6. What notices are needed, to whom, and in what words?
+7. Is it acceptable that every Enterprise can open an onboarded vendor's company documents, and what must vendors be told and agree to at onboarding?
 
 ## Appendix B: work still to do (from this assessment)
 
@@ -154,3 +158,5 @@ Not done yet. Before the pilot: Duly's data protection lead and counsel; the anc
 - A cleaner-facing location notice and crew photo guidance (the general privacy notice, `/privacy`, is built and still marked as a draft until counsel signs it off; it needs a contact address, set with `VITE_PRIVACY_CONTACT_EMAIL`).
 - Data processing agreements with Enterprises and Vendors, and processor agreements with each sub-processor.
 - Switch the retention rules on, one at a time, after review.
+- Build a retention rule to delete waiting invitations (`org_invites`) still unused 12 months after they were made.
+- Tell vendors at onboarding that every Enterprise can open their company documents once Duly has onboarded them; decide whether those reads should be logged.
