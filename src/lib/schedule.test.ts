@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { windowMinutes } from './schedule.ts'
+import { firstCleanDefault, windowMinutes } from './schedule.ts'
 
 test('a window within the day', () => {
   assert.equal(windowMinutes('09:00', '11:30'), 150)
@@ -15,4 +15,18 @@ test('no window without both times or with equal times', () => {
   assert.equal(windowMinutes('09:00', null), null)
   assert.equal(windowMinutes('', '10:00'), null)
   assert.equal(windowMinutes('09:00', '09:00'), null)
+})
+
+test('the first clean starts at the brief\'s time on the next visit day', () => {
+  const wed = new Date(2026, 11, 9, 15, 0) // Wed 9 Dec 2026
+  assert.equal(firstCleanDefault(['mon', 'thu'], '06:00:00', wed), '2026-12-10T06:00') // tomorrow is a Thursday
+  assert.equal(firstCleanDefault(['mon'], '06:00', wed), '2026-12-14T06:00') // the next Monday
+  assert.equal(firstCleanDefault(['tue'], '6:30', wed), '2026-12-15T06:30')
+})
+
+test('with no days or no start time it is tomorrow, at 09:00 unless the brief says otherwise', () => {
+  const wed = new Date(2026, 11, 9, 15, 0)
+  assert.equal(firstCleanDefault(null, null, wed), '2026-12-10T09:00')
+  assert.equal(firstCleanDefault([], '', wed), '2026-12-10T09:00')
+  assert.equal(firstCleanDefault(null, '18:00', wed), '2026-12-10T18:00')
 })

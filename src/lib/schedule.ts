@@ -106,3 +106,18 @@ export function windowMinutes(
   if (a === null || b === null || a === b) return null
   return b > a ? b - a : b + 1440 - a
 }
+
+const DAY_CODES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+
+/** What the "first clean" box starts as, "YYYY-MM-DDTHH:MM" in the person's own time: the next of the brief's visit days (from tomorrow) at the brief's start time, else tomorrow at 09:00. */
+export function firstCleanDefault(days: string[] | null | undefined, start: string | null | undefined, now: Date = new Date()): string {
+  const m = /^(\d{1,2}):(\d{2})/.exec(start ?? '')
+  const time = m ? `${m[1]!.padStart(2, '0')}:${m[2]}` : '09:00'
+  const d = new Date(now)
+  d.setDate(d.getDate() + 1)
+  if (days && days.length > 0) {
+    for (let i = 0; i < 7 && !days.includes(DAY_CODES[d.getDay()]!); i++) d.setDate(d.getDate() + 1)
+  }
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${time}`
+}

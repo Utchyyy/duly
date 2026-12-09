@@ -8,6 +8,7 @@ import { Badge, ErrorNote, Loading, Section } from '#/components/ui'
 import type { Json } from '#/lib/database.types'
 import { day, money, must, useLoad } from '#/lib/format'
 import {
+  firstCleanDefault,
   hoursLabel,
   newId,
   parseSchedule,
@@ -187,6 +188,8 @@ function Brief() {
             )}
             schedules={data.schedules}
             canDerive={parseSchedule(version.schedule).some((s) => s.areas.length > 0)}
+            visitDays={version.preferred_days}
+            visitStart={version.preferred_start}
           />
           <NewVersion
             briefId={brief.id}
@@ -926,12 +929,16 @@ function Quotes({
   hasPattern,
   schedules,
   canDerive,
+  visitDays,
+  visitStart,
 }: {
   quotes: QuoteRow[]
   currency: string
   hasPattern: boolean
   /** The brief still carries timed areas, so Duly can build a schedule from it when the vendor sent none. */
   canDerive: boolean
+  visitDays: string[] | null
+  visitStart: string | null
   schedules: {
     quote_id: string
     status: string
@@ -943,10 +950,7 @@ function Quotes({
   const submitted = quotes.filter(
     (q) => q.status === 'submitted' || q.status === 'accepted',
   )
-  const tomorrow = new Date(Date.now() + 86400000)
-  tomorrow.setHours(9, 0, 0, 0)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const defaultStart = `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}T09:00`
+  const defaultStart = firstCleanDefault(visitDays, visitStart)
   const [start, setStart] = useState(defaultStart)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

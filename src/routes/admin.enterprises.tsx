@@ -10,7 +10,7 @@ import {
   Section,
   Table,
 } from '#/components/ui'
-import { day, must, useLoad } from '#/lib/format'
+import { day, label, must, useLoad } from '#/lib/format'
 import { supabase } from '#/lib/supabase'
 
 export const Route = createFileRoute('/admin/enterprises')({
@@ -148,7 +148,7 @@ function AdminEnterprises() {
               <tr key={i.id}>
                 <td className="font-semibold">{i.org?.name}</td>
                 <td>{i.email}</td>
-                <td>{i.role === 'owner' ? 'Owner' : 'Vendor administrator'}</td>
+                <td>{label(i.role)}</td>
                 <td>{day(i.created_at)}</td>
                 <td>
                   <button
