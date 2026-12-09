@@ -69,7 +69,9 @@ function Review({ item, sites, initial }: { item: Item; sites: { id: string; nam
   const navigate = useNavigate()
   const canReview = memberships.some((m) => m.org_id === item.org_id && (m.role === 'owner' || m.role === 'approver'))
   const pending = item.status === 'pending'
-  const homeTo = memberships.find((m) => m.org_id === item.org_id)?.org?.segment === 'homeowner' ? '/' : '/business'
+  const segmentOf = memberships.find((m) => m.org_id === item.org_id)?.org?.segment
+  const enterprise = segmentOf === 'enterprise'
+  const homeTo = segmentOf === 'homeowner' ? '/' : enterprise ? '/enterprise' : '/business'
 
   const [title, setTitle] = useState(initial.title)
   const [siteChoice, setSiteChoice] = useState<string>('new')
@@ -166,10 +168,16 @@ function Review({ item, sites, initial }: { item: Item; sites: { id: string; nam
           <strong>Drafted by AI</strong> from {sourceLabel(item.source)}. It can misread or guess, so check the site, days, areas and
           minutes before you approve.
         </p>
+        {enterprise ? (
+          <p className="text-ink-2">
+            Approving creates a draft brief. For an Enterprise the areas the document lists become the brief's summary of expectations, with no times: you set the visit days, start and end, and your vendor designs how the work is delivered.
+          </p>
+        ) : (
         <p className="text-ink-2">
           Approving creates a draft brief you can still change area by area. Nothing is sent to vendors until you lock it, and prices
           come from each vendor's rate and these minutes, not from the AI.
         </p>
+        )}
       </div>
 
       {(initial.questions.length > 0 || initial.assumptions.length > 0) && (

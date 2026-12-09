@@ -95,7 +95,8 @@ function NewSite() {
         )
         site = inserted.id
       }
-      const schedule = chosen ? fromTemplate(chosen.sections, data.library, segment) : []
+      // An Enterprise describes what it expects and sets a visit window; it does not start from timed areas.
+      const schedule = chosen && segment !== 'enterprise' ? fromTemplate(chosen.sections, data.library, segment) : []
       const brief = must(
         await db
           .from('briefs')
@@ -149,17 +150,19 @@ function NewSite() {
 
       <section className="card space-y-4 p-5">
         <h2 className="text-xl">What</h2>
-        <Field label="Start from" htmlFor="template" hint="You can change every area, time and standard on the next screen.">
-          <select id="template" className="field" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
-            <option value="">A blank brief</option>
-            {templates.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {chosen && (
+        {segment !== 'enterprise' && (
+          <Field label="Start from" htmlFor="template" hint="You can change every area, time and standard on the next screen.">
+            <select id="template" className="field" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+              <option value="">A blank brief</option>
+              {templates.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {chosen && segment !== 'enterprise' && (
           <p className="text-sm text-ink-2">
             {parseSchedule(chosen.sections).reduce((n, s) => n + s.areas.length, 0)} areas · about{' '}
             {hoursLabel(totalMinutes(parseSchedule(chosen.sections)))} per visit

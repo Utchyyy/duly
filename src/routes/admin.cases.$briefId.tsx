@@ -52,7 +52,7 @@ async function loadCase(briefId: string) {
       db
         .from('brief_versions')
         .select(
-          'version, schedule, notes, preferred_days, preferred_start, locked_at, locked_by, created_at',
+          'version, schedule, notes, summary, preferred_days, preferred_start, preferred_end, locked_at, locked_by, created_at',
         )
         .eq('brief_id', briefId)
         .order('version'),
@@ -238,15 +238,22 @@ function CaseFile() {
                   {v.locked_at
                     ? `locked ${stamp(v.locked_at)}`
                     : 'never locked (still a draft)'}{' '}
-                  · {totalMinutes(schedule)} minutes per visit
+                  {v.preferred_end
+                    ? ''
+                    : ` · ${totalMinutes(schedule)} minutes per visit`}
                   {v.preferred_days?.length
                     ? ` · ${v.preferred_days.join(', ')}`
                     : ''}
                   {v.preferred_start
-                    ? ` at ${v.preferred_start.slice(0, 5)}`
+                    ? ` at ${v.preferred_start.slice(0, 5)}${v.preferred_end ? ` to ${v.preferred_end.slice(0, 5)}` : ''}`
                     : ''}
                 </span>
               </p>
+              {v.summary && (
+                <p className="whitespace-pre-line text-sm">
+                  <span className="font-semibold">Summary of expectations:</span> {v.summary}
+                </p>
+              )}
               {schedule.map((s) => (
                 <div key={s.name}>
                   <p className="text-sm font-medium">{s.name}</p>

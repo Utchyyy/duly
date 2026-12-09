@@ -84,19 +84,15 @@ export function TeamManager({
               <td className="text-ink-2">Invited</td>
               <td>{i.email}</td>
               <td>
-                {label(i.role)}{' '}
-                <span className="text-ink-2">
-                  · joins when they first sign in
-                </span>
-                {canAdd && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost ml-2 text-sm"
-                    onClick={() => void withdraw(i.id)}
-                  >
-                    Withdraw
-                  </button>
-                )}
+                <div className="flex flex-col items-start gap-1">
+                  <span>{label(i.role)}</span>
+                  <span className="text-sm text-ink-2">Joins when they first sign in</span>
+                  {canAdd && (
+                    <button type="button" className="btn btn-ghost text-sm" onClick={() => void withdraw(i.id)}>
+                      Withdraw
+                    </button>
+                  )}
+                </div>
               </td>
             </tr>
           ))}

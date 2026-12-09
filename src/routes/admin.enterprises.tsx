@@ -77,11 +77,12 @@ function AdminEnterprises() {
       <div>
         <h1 className="text-3xl">Enterprises</h1>
         <p className="mt-1 max-w-2xl text-sm text-ink-2">
-          Set up an Enterprise and its vendors, and put each vendor on the
-          Enterprise's roster. The Enterprise then accepts a vendor onto its
-          roster before it can appoint it. Give each one's first administrator
-          by email: they do not need an account yet. They sign in with that
-          email and take over their own team and operations from there.
+          Set up an Enterprise and its vendors. Give each one's first administrator
+          by email: they do not need an account yet, and they take over their own
+          team and operations from there. When a vendor's onboarding is done, mark
+          it onboarded: every Enterprise then sees it in its vendor directory,
+          checks its company documents for itself and adds it to its own roster.
+          You can still put a vendor on an Enterprise's roster yourself.
         </p>
       </div>
       <ErrorNote message={actionError} />
