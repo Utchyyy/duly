@@ -2478,6 +2478,8 @@ export type Database = {
         }[]
       }
       admin_set_retention_rule: { Args: { p_key: string; p_months: number; p_enabled: boolean }; Returns: undefined }
+      open_claim_document: { Args: { p_path: string }; Returns: boolean }
+      claim_document_opens_for: { Args: { p_claim: string }; Returns: { enterprise_name: string; opened_at: string }[] }
       enterprise_set_sla_targets: { Args: { p_enterprise: string; p_on_time: number | null; p_evidenced: number | null; p_max_complaints: number | null }; Returns: undefined }
       enterprise_sla_pack: {
         Args: { p_enterprise: string; p_month: string }

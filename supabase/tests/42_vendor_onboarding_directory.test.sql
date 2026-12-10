@@ -1,7 +1,12 @@
 -- Duly onboards vendors; Enterprises see them, open their company documents, review their claims and add them to their own roster.
 
 create function pg_temp.email_of(u uuid) returns text language sql security definer as $$ select email::text from auth.users where id = u $$;
-create function pg_temp.files(p text) returns bigint language sql as $$ select count(*) from storage.objects where bucket_id = 'claim-evidence' and name = p $$;
+-- An Enterprise's read goes through open_claim_document, which logs it; a refusal there is a read of nothing.
+create function pg_temp.files(p text) returns bigint language plpgsql as $$
+begin
+  begin perform public.open_claim_document(p); exception when others then null; end;
+  return (select count(*) from storage.objects where bucket_id = 'claim-evidence' and name = p);
+end $$;
 
 do $$
 declare
