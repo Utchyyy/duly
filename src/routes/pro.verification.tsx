@@ -37,7 +37,12 @@ function ProVerification() {
       // What each Enterprise you work for said about these claims (row security shows you only decisions on your own).
       db.from('enterprise_claim_reviews').select('claim_id, decision, note, reviewed_at, enterprise:organisations!enterprise_claim_reviews_enterprise_org_id_fkey(name)').order('reviewed_at'),
     ])
-    return { claims: must(claims), org: must(org), reviews: must(reviews) }
+    // Which Enterprise opened each claim's document, and when (never the person).
+    const claimRows = must(claims)
+    const opens = await Promise.all(
+      claimRows.filter((c) => c.evidence_path).map(async (c) => ({ claimId: c.id, rows: must(await db.rpc('claim_document_opens_for', { p_claim: c.id })) })),
+    )
+    return { claims: claimRows, org: must(org), reviews: must(reviews), opens }
   }, [vendor.id])
 
   const [kind, setKind] = useState<ClaimKind>('companies_house')
@@ -118,6 +123,11 @@ function ProVerification() {
               </td>
               <td className="space-y-1">
                 {c.evidence_path && <ClaimDocument path={c.evidence_path} />}
+                {(data.opens.find((o) => o.claimId === c.id)?.rows ?? []).slice(0, 3).map((o) => (
+                  <p key={o.enterprise_name + o.opened_at} className="text-xs text-ink-2">
+                    Opened by {o.enterprise_name} on {day(o.opened_at)}
+                  </p>
+                ))}
                 {(c.status === 'pending' || c.status === 'self_declared') && (
                   <span className="flex flex-wrap gap-2">
                     <label className="btn btn-ghost cursor-pointer text-sm">

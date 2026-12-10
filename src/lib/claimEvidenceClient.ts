@@ -31,11 +31,21 @@ export async function removeClaimDocument(claimId: string, path: string): Promis
   return null
 }
 
-/** Opens a claim's document in a new tab through a link that works for a minute. The tab is opened first so a pop-up blocker lets it through. */
+/**
+ * Opens a claim's document in a new tab through a link that works for a minute. The tab is opened first so a pop-up blocker lets it through.
+ * The database is asked first (`open_claim_document`): it checks access and, when an Enterprise opens a vendor's document, records it; storage
+ * will not serve an Enterprise's read without that record.
+ */
 export async function openClaimDocument(path: string): Promise<string | null> {
   const tab = window.open('', '_blank')
   if (!tab) return 'Your browser blocked the new tab. Allow pop-ups for Duly and try again.'
-  const { data, error } = await supabase().storage.from(BUCKET).createSignedUrl(path, 60)
+  const db = supabase()
+  const allowed = await db.rpc('open_claim_document', { p_path: path })
+  if (allowed.error || !allowed.data) {
+    tab.close()
+    return 'The document could not be opened. You may no longer have access to it.'
+  }
+  const { data, error } = await db.storage.from(BUCKET).createSignedUrl(path, 60)
   if (error || !data) {
     tab.close()
     return 'The document could not be opened. Try again.'
