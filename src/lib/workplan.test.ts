@@ -28,7 +28,7 @@ test('only known weekdays and methods survive parsing', () => {
 })
 
 test('the legend keeps minutes for known methods only, as whole numbers', () => {
-  assert.deepEqual(legend, { scrub: { minutes: 10 }, wash: { minutes: 6 }, clean: { minutes: 3 }, mop: { minutes: null } })
+  assert.deepEqual(legend, { scrub: { minutes: 10 }, wash: { minutes: 6 }, clean: { minutes: 3 }, mop: { minutes: null }, hoover: { minutes: null } })
   assert.equal(parseLegend({ scrub: { minutes: -4 } }).scrub.minutes, null)
   assert.equal(parseLegend({ scrub: { minutes: 'abc' } }).scrub.minutes, null)
   assert.equal(parseLegend(null).clean.minutes, null)
