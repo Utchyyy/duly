@@ -386,6 +386,7 @@ function JobSheet() {
             mode="crew"
             scope={{ siteId: job.site_id, vendorId: job.vendor_org_id }}
             jobId={jobId}
+            onSite={working}
           />
         </section>
       )}

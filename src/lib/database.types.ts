@@ -2632,6 +2632,7 @@ export type Database = {
         Args: { p_site: string; p_vendor: string; p_body: string; p_area?: string; p_urgency?: string; p_due?: string }
         Returns: string
       }
+      update_focus_task: { Args: { p_task: string; p_body: string; p_area?: string }; Returns: undefined }
       cancel_focus_task: {
         Args: { p_task: string }
         Returns: undefined

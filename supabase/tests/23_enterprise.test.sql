@@ -114,6 +114,9 @@ begin
   perform tests.throws(format('select public.accept_quote(%L, now() + interval ''2 days'')', quote2), '%not an active vendor on your roster%', 'a quote from a suspended vendor cannot be accepted');
   perform tests.throws(format('insert into public.quotes (brief_id, brief_version, vendor_org_id) values (%L, 1, %L)', brief3, vend), '%row-level security%', 'nor can it be invited');
   perform public.enterprise_set_vendor_status(ent1, vend, 'active');
+  -- (one active contract per vendor and site: the first one has ended before the second starts)
+  perform tests.as_su();
+  update public.contracts set ends_on = current_date - 1 where buyer_org_id = ent1 and vendor_org_id = vend;
   perform tests.as_user(owner1);
   perform public.accept_quote(quote2, now() + interval '2 days');
   perform tests.ok(true, 'active again, it can');
