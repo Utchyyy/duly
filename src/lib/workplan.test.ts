@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dayMinutes, dayOf, methodsUsed, minutesLabel, parseLegend, parsePlan, problemsBeforeSending, rowPath, weekMinutes, workForDay } from './workplan.ts'
+import type { VisitEdit } from './workplan.ts'
+import { skippedOnDay, dayMinutes, dayOf, methodsUsed, minutesLabel, parseLegend, parsePlan, problemsBeforeSending, rowPath, weekMinutes, workForDay } from './workplan.ts'
 
 const plan = parsePlan({
   sections: [
@@ -105,4 +106,19 @@ test('minutes read as hours and minutes', () => {
   assert.equal(minutesLabel(45), '45 min')
   assert.equal(minutesLabel(60), '1 h')
   assert.equal(minutesLabel(135), '2 h 15 min')
+})
+
+test('the crew\'s changes to one visit: skip, reword and add', () => {
+  const day = parsePlan({ sections: [{ id: 's', name: 'S', subsections: [{ id: 'g', name: 'G', brief_area_id: null, areas: [
+    { id: 'a', name: 'Walls', days: { mon: 'wash' } }, { id: 'b', name: 'Floors', days: { mon: 'mop' } }] }] }] })
+  const edits: VisitEdit[] = [
+    { kind: 'skip', item_id: 'a', group_id: null, name: null, reason: 'Locked' },
+    { kind: 'add', item_id: 'x1', group_id: 'g', name: 'Mop foyer', reason: null },
+  ]
+  assert.deepEqual(workForDay(day, 'mon', null, edits)[0].rows.map((r) => r.row.name), ['Floors', 'Mop foyer'])
+  assert.deepEqual(workForDay(day, 'mon')[0].rows.map((r) => r.row.name), ['Walls', 'Floors'], 'the schedule itself is unchanged')
+  const re = workForDay(day, 'mon', null, [{ kind: 'rename', item_id: 'b', group_id: null, name: 'Floors and edges', reason: null }])[0].rows[1]
+  assert.equal(re.row.name, 'Floors and edges'); assert.equal(re.was, 'Floors')
+  assert.deepEqual(skippedOnDay(day, 'mon', edits), [{ name: 'Walls', reason: 'Locked' }])
+  assert.deepEqual(workForDay(day, 'tue', null, edits), [], 'nothing is added to a day with nothing planned')
 })

@@ -109,16 +109,43 @@ export function problemsBeforeSending(plan: Plan, legend: Legend): string[] {
   return out
 }
 
-/** The cleaning areas planned on a weekday, grouped as they appear in the schedule. `only` keeps one area (a rework visit is for one). */
-export function workForDay(plan: Plan, day: Day, only?: string | null): { section: string; sub: SubSection; rows: { row: Row; method: Method }[] }[] {
-  const out: { section: string; sub: SubSection; rows: { row: Row; method: Method }[] }[] = []
+/** A change the crew made to one visit's checklist: skip an area (with a reason), reword it, or add one. */
+export type VisitEdit = { kind: 'skip' | 'rename' | 'add'; item_id: string; group_id: string | null; name: string | null; reason: string | null }
+export type DayRow = { row: Row; method: Method; edit?: VisitEdit; was?: string }
+export type DayGroup = { section: string; sub: SubSection; rows: DayRow[] }
+
+/**
+ * The cleaning areas planned on a weekday, grouped as they appear in the schedule. `only` keeps one area (a rework visit is for one).
+ * `edits` are the crew's changes for that one visit (the database applies the same rules): a skipped area leaves the list,
+ * a reworded one carries the new words (and `was`), an added one joins the sub-section chosen.
+ */
+export function workForDay(plan: Plan, day: Day, only?: string | null, edits: VisitEdit[] = []): DayGroup[] {
+  const out: DayGroup[] = []
+  const byItem = new Map(edits.map((e) => [e.item_id, e]))
   for (const section of plan.sections) {
     for (const sub of section.subsections) {
-      const rows = sub.areas.flatMap((row) => (row.days[day] && (!only || row.id === only) ? [{ row, method: row.days[day] as Method }] : []))
+      const planned = sub.areas.filter((row) => row.days[day] && (!only || row.id === only))
+      const rows: DayRow[] = planned.flatMap((row) => {
+        const e = byItem.get(row.id)
+        if (e?.kind === 'skip') return []
+        if (e?.kind === 'rename' && e.name) return [{ row: { ...row, name: e.name }, method: row.days[day] as Method, edit: e, was: row.name }]
+        return [{ row, method: row.days[day] as Method }]
+      })
+      if (planned.length > 0 && !only) {
+        for (const e of edits) {
+          if (e.kind === 'add' && e.group_id === sub.id && e.name) rows.push({ row: { id: e.item_id, name: e.name, days: {} }, method: 'clean', edit: e })
+        }
+      }
       if (rows.length > 0) out.push({ section: section.name, sub, rows })
     }
   }
   return out
+}
+
+/** Areas the crew skipped on a visit, with their reasons, in the schedule's own words. */
+export function skippedOnDay(plan: Plan, day: Day, edits: VisitEdit[]): { name: string; reason: string }[] {
+  const skipped = new Map(edits.filter((e) => e.kind === 'skip').map((e) => [e.item_id, e.reason ?? '']))
+  return plan.sections.flatMap((s) => s.subsections.flatMap((ss) => ss.areas.flatMap((a) => (a.days[day] && skipped.has(a.id) ? [{ name: a.name, reason: skipped.get(a.id) as string }] : []))))
 }
 
 export function dayOf(date: Date): Day {
