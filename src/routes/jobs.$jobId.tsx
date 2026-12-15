@@ -15,8 +15,8 @@ import { backFallback, portalFor } from '#/lib/portal'
 import { parseSchedule } from '#/lib/schedule'
 import { supabase } from '#/lib/supabase'
 import { useEnterprise } from '#/lib/useEnterprise'
-import { DAY_FULL, METHOD_LABEL, dayOf, parseLegend, parsePlan, workForDay } from '#/lib/workplan'
-import type { Day } from '#/lib/workplan'
+import { DAY_FULL, METHOD_LABEL, dayOf, parseLegend, parsePlan, skippedOnDay, workForDay } from '#/lib/workplan'
+import type { Day, VisitEdit } from '#/lib/workplan'
 
 export const Route = createFileRoute('/jobs/$jobId')({
   head: () => ({ meta: [{ title: 'Clean · Duly' }] }),
@@ -48,7 +48,7 @@ function Job() {
         .eq('id', jobId)
         .single(),
     )
-    const [version, events, evidence, results, payments, issues, workSchedule, planDay, planResults, reworkIssue, checkMode, canJudge] = await Promise.all([
+    const [version, events, evidence, results, payments, issues, workSchedule, planDay, planResults, reworkIssue, checkMode, canJudge, visitEdits] = await Promise.all([
       db.from('brief_versions').select('schedule').eq('brief_id', job.brief_id).eq('version', job.brief_version).single(),
       db.from('job_events').select('id, kind, at, within_geofence, data').eq('job_id', jobId).order('at'),
       db.from('evidence').select('id, area_id, kind, storage_path, within_geofence, created_at, file_removed_at').eq('job_id', jobId).order('created_at'),
@@ -67,6 +67,8 @@ function Job() {
       db.rpc('job_check_mode', { p_job: jobId }),
       // Whether this person may judge the work: the Enterprise's staff and a Client site manager can; a Client viewer only sees the record.
       db.rpc('can_judge_job', { p_job: jobId }),
+      // What the crew changed on the day: areas skipped (with why), reworded or added.
+      db.from('visit_area_edits').select('kind, item_id, group_id, name, reason').eq('job_id', jobId).order('created_at'),
     ])
     const issueIds = must(issues).map((i) => i.id)
     const reworks = issueIds.length ? must(await db.from('jobs').select('id, status, scheduled_start, rework_of_issue').in('rework_of_issue', issueIds)) : []
@@ -85,6 +87,7 @@ function Job() {
       reworkIssue: reworkIssue.error ? null : reworkIssue.data,
       mode: checkMode.error ? null : (checkMode.data as 'plan' | 'photos' | 'standards' | null),
       canJudge: canJudge.error ? false : Boolean(canJudge.data),
+      visitEdits: (visitEdits.error ? [] : (visitEdits.data ?? [])) as VisitEdit[],
       reworks: reworks as ReworkVisit[],
       me: me.user?.id,
     }
@@ -101,7 +104,8 @@ function Job() {
   const reviewing = job.status === 'completed' && data.canJudge
   const verdictOf = (area: string, std: string) => data.results.find((r) => r.area_id === area && r.standard_id === std)?.verdict ?? null
   // With a work schedule that plans something for this weekday, the planned cleaning areas are what the client checks.
-  const groups = data.workSchedule && data.planDay ? workForDay(parsePlan(data.workSchedule.plan), data.planDay, data.reworkIssue?.plan_item_id) : null
+  const groups = data.workSchedule && data.planDay ? workForDay(parsePlan(data.workSchedule.plan), data.planDay, data.reworkIssue?.plan_item_id, data.visitEdits) : null
+  const skipped = data.workSchedule && data.planDay ? skippedOnDay(parsePlan(data.workSchedule.plan), data.planDay, data.visitEdits) : []
   const isRework = Boolean(job.rework_of_issue)
   const resultOf = (id: string) => data.planResults.find((r) => r.plan_item_id === id)
   const plannedIds = (groups ?? []).flatMap((g) => g.rows.map((r) => r.row.id))
@@ -192,6 +196,18 @@ function Job() {
               ? `This is ${DAY_FULL[data.planDay]}'s work from the schedule you accepted. Look at the photos, then accept each cleaning area or report a problem on the exact one. Money is only released once you approve.`
               : `${DAY_FULL[data.planDay]}'s work from the schedule you accepted.`}
           </p>
+          {skipped.length > 0 && (
+            <div className="rounded-xl bg-alert-bg p-3 text-sm text-alert" role="note">
+              <p className="font-semibold">Skipped by the crew on the day</p>
+              <ul className="list-disc pl-5">
+                {skipped.map((k) => (
+                  <li key={k.name}>
+                    {k.name}: {k.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {groups.map((g) => {
             const ids = g.rows.map((r) => r.row.id)
             const open = ids.filter((id) => resultOf(id)?.verdict !== 'met')
@@ -203,7 +219,7 @@ function Job() {
                 </div>
                 <PhotoStrip rows={data.evidence.filter((e) => e.area_id === g.sub.id)} urls={urls} />
                 <ul className="divide-y divide-line">
-                  {g.rows.map(({ row, method }) => {
+                  {g.rows.map(({ row, method, edit, was }) => {
                     const r = resultOf(row.id)
                     return (
                       <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
@@ -212,6 +228,7 @@ function Job() {
                             {row.name}{' '}
                             <span className="rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-primary">{row.standard ? 'Your standard' : METHOD_LABEL[method]}</span>
                           </p>
+                          {edit && <p className="text-xs text-ink-2">{edit.kind === 'add' ? 'Added by the crew on the day' : `Reworded by the crew on the day (scheduled: ${was})`}</p>}
                           <p className="text-xs text-ink-2">{r?.done ? `Cleaner ticked this ${when(r.done_at)}` : 'Not ticked by the cleaner'}</p>
                         </div>
                         {reviewing && !isRework ? (

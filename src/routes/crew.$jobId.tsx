@@ -14,7 +14,7 @@ import { parseSchedule } from '#/lib/schedule'
 import type { Area } from '#/lib/schedule'
 import { supabase } from '#/lib/supabase'
 import { DAY_FULL, METHOD_LABEL, parsePlan, workForDay } from '#/lib/workplan'
-import type { Day } from '#/lib/workplan'
+import type { Day, VisitEdit } from '#/lib/workplan'
 
 export const Route = createFileRoute('/crew/$jobId')({ component: JobSheet })
 
@@ -39,6 +39,7 @@ function JobSheet() {
       workSchedule,
       planDay,
       planResults,
+      visitEdits,
       booked,
       checkMode,
     ] = await Promise.all([
@@ -75,6 +76,8 @@ function JobSheet() {
       // The visit's weekday when the work schedule decides the check; null means the brief's standards apply.
       db.rpc('job_plan_day', { p_job: jobId }),
       db.from('plan_results').select('plan_item_id, done').eq('job_id', jobId),
+      // The crew's changes to today's checklist (skipped, reworded or added areas).
+      db.from('visit_area_edits').select('kind, item_id, group_id, name, reason').eq('job_id', jobId).order('created_at'),
       // A rework visit is for one cleaning area: the booking records which (the crew cannot read the client's report itself).
       job.rework_of_issue
         ? db
@@ -109,6 +112,7 @@ function JobSheet() {
         ? null
         : (planDay.data as string | null as Day | null),
       planResults: planResults.error ? [] : (planResults.data ?? []),
+      visitEdits: (visitEdits.error ? [] : (visitEdits.data ?? [])) as VisitEdit[],
       mode: checkMode.error
         ? null
         : (checkMode.data as 'plan' | 'photos' | 'standards' | null),
@@ -218,7 +222,7 @@ function JobSheet() {
   // With a work schedule that plans something for this weekday, the planned cleaning areas are the checklist.
   const groups =
     data.plan && data.planDay
-      ? workForDay(data.plan, data.planDay, data.rework?.item)
+      ? workForDay(data.plan, data.planDay, data.rework?.item, data.visitEdits)
       : null
   const rowDone = (id: string) =>
     data.planResults.some((r) => r.plan_item_id === id && r.done)
@@ -372,6 +376,7 @@ function JobSheet() {
               name={g.sub.name}
               rows={g.rows}
               editable={working}
+              canEdit={working && !data.rework}
               done={rowDone}
               evidence={data.evidence.filter((e) => e.area_id === g.sub.id)}
               urls={urls}
@@ -658,6 +663,7 @@ function GroupCard({
   name,
   rows,
   editable,
+  canEdit,
   done,
   evidence,
   urls,
@@ -670,8 +676,11 @@ function GroupCard({
   rows: {
     row: { id: string; name: string; standard?: boolean }
     method: keyof typeof METHOD_LABEL
+    edit?: VisitEdit
+    was?: string
   }[]
   editable: boolean
+  canEdit: boolean
   done: (id: string) => boolean
   evidence: EvidenceRow[]
   urls: Record<string, string>
@@ -686,6 +695,27 @@ function GroupCard({
   const after = useRef<HTMLInputElement>(null)
   const rowShot = useRef<HTMLInputElement>(null)
   const [rowFor, setRowFor] = useState<string | null>(null)
+  // One open editor at a time: reword or skip an area, or add one to this part.
+  const [editing, setEditing] = useState<{ id: string; mode: 'reword' | 'skip' | 'add' } | null>(null)
+  const [text, setText] = useState('')
+  const [why, setWhy] = useState('')
+
+  async function change(args: { kind: string; item?: string; name?: string; reason?: string; group?: string }) {
+    setError(null)
+    const { error: err } = await supabase().rpc('edit_visit_area', {
+      p_job: jobId,
+      p_kind: args.kind,
+      p_item: args.item,
+      p_name: args.name,
+      p_reason: args.reason,
+      p_group: args.group,
+    })
+    if (err) return setError(friendlyError(err))
+    setEditing(null)
+    setText('')
+    setWhy('')
+    onChange()
+  }
 
   async function toggle(id: string) {
     setError(null)
@@ -713,8 +743,9 @@ function GroupCard({
         <p className="text-xs text-ink-2">{section}</p>
       </div>
       <ul className="space-y-1">
-        {rows.map(({ row, method }) => (
-          <li key={row.id} className="flex items-center justify-between gap-2">
+        {rows.map(({ row, method, edit, was }) => (
+          <li key={row.id} className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
             <label
               className={`flex min-h-[44px] flex-1 items-center gap-3 ${editable ? 'cursor-pointer' : ''}`}
             >
@@ -743,9 +774,103 @@ function GroupCard({
                 Photo
               </button>
             )}
+          </div>
+          {edit && (
+            <p className="text-xs text-ink-2">
+              {edit.kind === 'add' ? 'Added today' : `Reworded today (scheduled: ${was})`}
+              {edit.reason ? `: ${edit.reason}` : ''}
+            </p>
+          )}
+          {canEdit && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                className="btn btn-ghost text-xs"
+                onClick={() => {
+                  setEditing({ id: row.id, mode: 'reword' })
+                  setText(row.name)
+                  setWhy('')
+                }}
+              >
+                Edit
+              </button>
+              {edit?.kind === 'add' ? (
+                <button className="btn btn-ghost text-xs" disabled={busy} onClick={() => void change({ kind: 'undo', item: row.id })}>
+                  Remove
+                </button>
+              ) : (
+                <>
+                  {edit && (
+                    <button className="btn btn-ghost text-xs" disabled={busy} onClick={() => void change({ kind: 'undo', item: row.id })}>
+                      Put back
+                    </button>
+                  )}
+                  <button
+                    className="btn btn-ghost text-xs"
+                    onClick={() => {
+                      setEditing({ id: row.id, mode: 'skip' })
+                      setWhy('')
+                    }}
+                  >
+                    Skip today
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {editing?.id === row.id && editing.mode === 'reword' && (
+            <form
+              className="flex flex-wrap gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void change({ kind: 'rename', item: row.id, name: text })
+              }}
+            >
+              <input className="input min-h-[44px] flex-1" value={text} maxLength={120} aria-label="New wording" onChange={(e) => setText(e.target.value)} />
+              <button className="btn btn-primary text-sm" disabled={!text.trim()}>Save</button>
+              <button type="button" className="btn btn-ghost text-sm" onClick={() => setEditing(null)}>Cancel</button>
+            </form>
+          )}
+          {editing?.id === row.id && editing.mode === 'skip' && (
+            <form
+              className="flex flex-wrap gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void change({ kind: 'skip', item: row.id, reason: why })
+              }}
+            >
+              <input className="input min-h-[44px] flex-1" value={why} maxLength={300} placeholder="Why is it being skipped?" aria-label="Reason for skipping" onChange={(e) => setWhy(e.target.value)} />
+              <button className="btn btn-primary text-sm" disabled={!why.trim()}>Skip</button>
+              <button type="button" className="btn btn-ghost text-sm" onClick={() => setEditing(null)}>Cancel</button>
+            </form>
+          )}
           </li>
         ))}
       </ul>
+      {canEdit && (
+        editing?.id === groupId && editing.mode === 'add' ? (
+          <form
+            className="flex flex-wrap gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void change({ kind: 'add', name: text, group: groupId })
+            }}
+          >
+            <input className="input min-h-[44px] flex-1" value={text} maxLength={120} placeholder="What else needs doing here?" aria-label="Area to add" onChange={(e) => setText(e.target.value)} />
+            <button className="btn btn-primary text-sm" disabled={!text.trim()}>Add</button>
+            <button type="button" className="btn btn-ghost text-sm" onClick={() => setEditing(null)}>Cancel</button>
+          </form>
+        ) : (
+          <button
+            className="btn btn-ghost text-sm"
+            onClick={() => {
+              setEditing({ id: groupId, mode: 'add' })
+              setText('')
+            }}
+          >
+            Add an area
+          </button>
+        )
+      )}
       <PhotoStrip rows={evidence} urls={urls} />
       {editable && (
         <div className="flex flex-wrap gap-2">
