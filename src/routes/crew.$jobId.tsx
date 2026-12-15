@@ -8,6 +8,8 @@ import { Badge, ErrorNote, Loading } from '#/components/ui'
 import { useAuth } from '#/lib/auth'
 import { friendlyError } from '#/lib/crew/outbox'
 import { must, position, useLoad, when } from '#/lib/format'
+import { liveLocation, locationProblem } from '#/lib/location'
+import type { LocationFailure } from '#/lib/location'
 import { parseSchedule } from '#/lib/schedule'
 import type { Area } from '#/lib/schedule'
 import { supabase } from '#/lib/supabase'
@@ -122,6 +124,9 @@ function JobSheet() {
   const [message, setMessage] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [triedWhileWaiting, setTriedWhileWaiting] = useState(false)
+  // Checking in needs where the person is now: see checkIn below.
+  const [locating, setLocating] = useState(false)
+  const [noLocation, setNoLocation] = useState<LocationFailure | null>(null)
 
   if (error && !data) {
     return (
@@ -140,10 +145,23 @@ function JobSheet() {
     job.status,
   )
 
-  async function checkIn() {
+  // Checking in needs where the person is now. When no live position can be had it says why and lets the person try again, or, if they
+  // cannot (indoors, location refused), check in without one: the client then sees that the place was not recorded.
+  async function checkIn(withoutLocation = false) {
     setBusy(true)
     setActionError(null)
-    const pos = await position()
+    setNoLocation(null)
+    let pos: { lat: number | null; lng: number | null } = { lat: null, lng: null }
+    if (!withoutLocation) {
+      setLocating(true)
+      const live = await liveLocation()
+      setLocating(false)
+      if (!live.ok) {
+        setBusy(false)
+        return setNoLocation(live.reason)
+      }
+      pos = { lat: live.fix.lat, lng: live.fix.lng }
+    }
     const { data: res, error: err } = await supabase()
       .rpc('check_in', {
         p_job: jobId,
@@ -165,7 +183,7 @@ function JobSheet() {
       r.within_geofence === false
         ? 'Checked in, but your location looks away from the site. The client will see this.'
         : r.within_geofence === null
-          ? 'Checked in. We could not read your location.'
+          ? 'Checked in without a location, so the client will not see where you were.'
           : 'Checked in on site.',
     )
     reload()
@@ -310,13 +328,21 @@ function JobSheet() {
         }
       />
 
+      {beforeStart && noLocation && (
+        <div className="space-y-2 rounded-lg bg-alert-bg p-3 text-sm text-alert" role="alert">
+          <p>{locationProblem(noLocation)}</p>
+          <button className="btn btn-ghost w-full text-sm" disabled={busy} onClick={() => void checkIn(true)}>
+            Check in without my location
+          </button>
+        </div>
+      )}
       {beforeStart && (
         <button
           className="btn btn-primary w-full"
           disabled={busy}
           onClick={() => void checkIn()}
         >
-          {busy ? 'Checking in…' : "I've arrived: check in"}
+          {locating ? 'Finding your location…' : busy ? 'Checking in…' : noLocation ? 'Try again' : "I've arrived: check in"}
         </button>
       )}
 
