@@ -1,13 +1,13 @@
 // Work schedules: a vendor's plan for a brief. Section > Sub-section > Cleaning area, each set per weekday to a
-// method (scrub, wash, clean or mop), with the vendor's minutes for each method. The schedule is for the work, not
+// method (scrub, wash, clean, mop or hoover), with the vendor's minutes for each method. The schedule is for the work, not
 // the price (price_quote is unchanged). The database checks the same rules before it accepts one.
 
-export const METHODS = ['scrub', 'wash', 'clean', 'mop'] as const
+export const METHODS = ['scrub', 'wash', 'clean', 'mop', 'hoover'] as const
 export type Method = (typeof METHODS)[number]
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
 export type Day = (typeof DAYS)[number]
 
-export const METHOD_LABEL: Record<Method, string> = { scrub: 'Scrub', wash: 'Wash', clean: 'Clean', mop: 'Mop' }
+export const METHOD_LABEL: Record<Method, string> = { scrub: 'Scrub', wash: 'Wash', clean: 'Clean', mop: 'Mop', hoover: 'Hoover' }
 export const DAY_LABEL: Record<Day, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
 export const DAY_FULL: Record<Day, string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' }
 
@@ -28,7 +28,7 @@ export function newId(): string {
 }
 
 export function emptyLegend(): Legend {
-  return { scrub: { minutes: null }, wash: { minutes: null }, clean: { minutes: null }, mop: { minutes: null } }
+  return { scrub: { minutes: null }, wash: { minutes: null }, clean: { minutes: null }, mop: { minutes: null }, hoover: { minutes: null } }
 }
 
 export function parseLegend(json: unknown): Legend {
