@@ -12,13 +12,15 @@ import { supabase } from '#/lib/supabase'
 /**
  * Focus tasks: one-off jobs outside the routine work schedule, done with a before and an after photo.
  * `crew` lists the open tasks for one site and vendor (on a job sheet); `vendor` and `enterprise` list and raise tasks across sites.
+ * A cleaner who is on site (`onSite`: checked in to a visit) can also add a task and reword or remove the vendor's own, using their discretion
+ * when something comes up; a task the Enterprise raised stays the Enterprise's to change.
  * The database decides who may do what; the buttons shown here only follow it.
  */
 export type FocusScope = { siteId?: string; vendorId?: string }
 
 type Pair = { site_id: string; vendor_org_id: string; site: string; vendor: string }
 
-export function FocusTasks({ mode, scope = {}, jobId }: { mode: 'crew' | 'vendor' | 'enterprise'; scope?: FocusScope; jobId?: string }) {
+export function FocusTasks({ mode, scope = {}, jobId, onSite = false }: { mode: 'crew' | 'vendor' | 'enterprise'; scope?: FocusScope; jobId?: string; onSite?: boolean }) {
   const { data, error, reload } = useLoad(async () => {
     const db = supabase()
     let q = db
@@ -54,6 +56,13 @@ export function FocusTasks({ mode, scope = {}, jobId }: { mode: 'crew' | 'vendor
   return (
     <div className="space-y-4">
       {mode !== 'crew' && <RaiseForm pairs={data.pairs} onRaised={reload} />}
+      {mode === 'crew' && onSite && scope.siteId && scope.vendorId && (
+        <RaiseForm
+          title="Add a task"
+          pairs={[{ site_id: scope.siteId, vendor_org_id: scope.vendorId, site: '', vendor: '' }]}
+          onRaised={reload}
+        />
+      )}
       {open.length === 0 ? (
         mode === 'crew' ? null : <Empty title="No open focus tasks">Anything raised outside the routine schedule appears here until it is done.</Empty>
       ) : (
@@ -115,7 +124,7 @@ function usePhotoUrls(tasks: { pre_path: string | null; post_path: string | null
   return urls
 }
 
-function RaiseForm({ pairs, onRaised }: { pairs: Pair[]; onRaised: () => void }) {
+function RaiseForm({ pairs, onRaised, title = 'Raise a focus task' }: { pairs: Pair[]; onRaised: () => void; title?: string }) {
   const [pair, setPair] = useState(0)
   const [body, setBody] = useState('')
   const [area, setArea] = useState('')
@@ -144,7 +153,7 @@ function RaiseForm({ pairs, onRaised }: { pairs: Pair[]; onRaised: () => void })
   }
   return (
     <div className="card space-y-3 p-4">
-      <h2 className="text-lg">Raise a focus task</h2>
+      <h2 className="text-lg">{title}</h2>
       {pairs.length > 1 && (
         <Field label="Site and vendor" htmlFor="focus-pair">
           <select id="focus-pair" className="field" value={pair} onChange={(e) => setPair(Number(e.target.value))}>
@@ -167,7 +176,7 @@ function RaiseForm({ pairs, onRaised }: { pairs: Pair[]; onRaised: () => void })
       </label>
       <ErrorNote message={problem} />
       <button className="btn btn-primary" disabled={busy} onClick={() => void raise()}>
-        {busy ? 'Raising…' : 'Raise task'}
+        {busy ? 'Saving…' : title === 'Add a task' ? 'Add task' : 'Raise task'}
       </button>
     </div>
   )
@@ -183,6 +192,11 @@ function TaskCard({ task, urls, mode, jobId, onChange }: { task: TaskRow; urls: 
   const kind = useRef<FocusPhotoKind>('pre')
   const open = task.status === 'open'
   const canWork = open && mode !== 'enterprise'
+  // Who may reword or remove it follows the database: the vendor side changes the vendor's own tasks, the Enterprise its own.
+  const canChange = open && (mode === 'enterprise' ? task.raised_by_side === 'enterprise' : task.raised_by_side !== 'enterprise')
+  const [editing, setEditing] = useState(false)
+  const [body, setBody] = useState(task.body)
+  const [area, setArea] = useState(task.area_name ?? '')
 
   async function photo(file: File | undefined) {
     if (!file) return
@@ -243,6 +257,14 @@ function TaskCard({ task, urls, mode, jobId, onChange }: { task: TaskRow; urls: 
     if (error) return setProblem(error.message)
     onChange()
   }
+  const save = () => {
+    if (!body.trim()) return setProblem('Say what needs doing.')
+    void run(async () => {
+      const res = await supabase().rpc('update_focus_task', { p_task: task.id, p_body: body.trim(), p_area: area.trim() || undefined })
+      if (!res.error) setEditing(false)
+      return res
+    })
+  }
   const finish = () => {
     if (outbox?.entries.some((e) => e.taskId === task.id)) return setProblem('A photo for this task is still waiting to upload. Finish once it has been sent, which needs a signal.')
     const p = finishProblem(task)
@@ -277,9 +299,35 @@ function TaskCard({ task, urls, mode, jobId, onChange }: { task: TaskRow; urls: 
           )}
         </div>
       )}
+      {editing && (
+        <div className="space-y-2">
+          <Field label="What needs doing" htmlFor={`focus-edit-body-${task.id}`}>
+            <input id={`focus-edit-body-${task.id}`} className="field" maxLength={300} value={body} onChange={(e) => setBody(e.target.value)} />
+          </Field>
+          <Field label="Where (optional)" htmlFor={`focus-edit-area-${task.id}`}>
+            <input id={`focus-edit-area-${task.id}`} className="field" maxLength={100} value={area} onChange={(e) => setArea(e.target.value)} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn btn-primary text-sm" disabled={busy} onClick={save}>
+              Save changes
+            </button>
+            <button
+              className="btn btn-ghost text-sm"
+              disabled={busy}
+              onClick={() => {
+                setEditing(false)
+                setBody(task.body)
+                setArea(task.area_name ?? '')
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       <ErrorNote message={problem} />
       {note && <p className="rounded-lg bg-tint p-3 text-sm text-primary">{note}</p>}
-      {canWork && (
+      {canWork && !editing && (
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-ghost text-sm" disabled={busy} onClick={() => pick('pre')}>
             {task.pre_path ? 'Retake before photo' : 'Before photo'}
@@ -292,10 +340,15 @@ function TaskCard({ task, urls, mode, jobId, onChange }: { task: TaskRow; urls: 
           </button>
         </div>
       )}
-      {open && mode !== 'crew' && (mode === 'enterprise' || task.raised_by_side !== 'enterprise') && (
-        <button className="link-action text-sm font-semibold text-alert" disabled={busy} onClick={() => void run(() => supabase().rpc('cancel_focus_task', { p_task: task.id }))}>
-          Cancel task
-        </button>
+      {canChange && !editing && (
+        <div className="flex flex-wrap gap-4">
+          <button className="link-action min-h-[44px] text-sm font-semibold" disabled={busy} onClick={() => setEditing(true)}>
+            Edit
+          </button>
+          <button className="link-action min-h-[44px] text-sm font-semibold text-alert" disabled={busy} onClick={() => void run(() => supabase().rpc('cancel_focus_task', { p_task: task.id }))}>
+            {mode === 'crew' ? 'Remove task' : 'Cancel task'}
+          </button>
+        </div>
       )}
       <input ref={input} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void photo(e.target.files?.[0])} />
     </div>

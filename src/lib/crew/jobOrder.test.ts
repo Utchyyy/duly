@@ -23,3 +23,14 @@ test('a visit under way today still counts as to come, and an assignment with no
   assert.deepEqual(o.upcoming.map((r) => r.id), ['now'])
   assert.equal(o.earlier.length, 0)
 })
+
+test('a cancelled visit is left off the list, whenever it was', () => {
+  const rows = [
+    { id: 'dup', job: { scheduled_start: '2026-12-14T06:00:00Z', scheduled_end: '2026-12-14T09:30:00Z', status: 'cancelled' } },
+    { id: 'keep', job: { scheduled_start: '2026-12-14T06:00:00Z', scheduled_end: '2026-12-14T09:30:00Z', status: 'matched' } },
+    { id: 'old', job: { scheduled_start: '2026-12-01T06:00:00Z', scheduled_end: '2026-12-01T09:30:00Z', status: 'cancelled' } },
+  ]
+  const o = orderCrewJobs(rows, now)
+  assert.deepEqual(o.upcoming.map((r) => r.id), ['keep'])
+  assert.equal(o.earlier.length, 0)
+})
