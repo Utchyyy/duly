@@ -2642,6 +2642,7 @@ export type Database = {
         Args: { p_job: string; p_kind: string; p_item?: string; p_name?: string; p_reason?: string; p_group?: string; p_method?: string; p_code?: string }
         Returns: undefined
       }
+      end_work: { Args: { p_job: string; p_code?: string; p_reason?: string; p_lat?: number; p_lng?: number }; Returns: number }
       visit_day_report: { Args: { p_job: string }; Returns: Json }
       update_focus_task: { Args: { p_task: string; p_body: string; p_area?: string }; Returns: undefined }
       cancel_focus_task: {
