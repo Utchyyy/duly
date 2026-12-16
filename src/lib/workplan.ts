@@ -110,8 +110,16 @@ export function problemsBeforeSending(plan: Plan, legend: Legend): string[] {
 }
 
 /** A change the crew made to one visit's checklist: skip an area (with a reason), reword it, or add one. */
-export type VisitEdit = { kind: 'skip' | 'rename' | 'add'; item_id: string; group_id: string | null; name: string | null; reason: string | null }
-export type DayRow = { row: Row; method: Method; edit?: VisitEdit; was?: string }
+export type VisitEdit = {
+  kind: 'skip' | 'rename' | 'add' | 'method'
+  item_id: string
+  group_id: string | null
+  name: string | null
+  reason: string | null
+  method?: Method | null
+  reason_code?: string | null
+}
+export type DayRow = { row: Row; method: Method; edit?: VisitEdit; was?: string; wasMethod?: Method }
 export type DayGroup = { section: string; sub: SubSection; rows: DayRow[] }
 
 /**
@@ -127,13 +135,16 @@ export function workForDay(plan: Plan, day: Day, only?: string | null, edits: Vi
       const planned = sub.areas.filter((row) => row.days[day] && (!only || row.id === only))
       const rows: DayRow[] = planned.flatMap((row) => {
         const e = byItem.get(row.id)
+        const base = row.days[day] as Method
         if (e?.kind === 'skip') return []
-        if (e?.kind === 'rename' && e.name) return [{ row: { ...row, name: e.name }, method: row.days[day] as Method, edit: e, was: row.name }]
-        return [{ row, method: row.days[day] as Method }]
+        if (!e) return [{ row, method: base }]
+        const renamed = e.name && e.name !== row.name
+        const method = e.method && e.method !== base ? e.method : base
+        return [{ row: renamed ? { ...row, name: e.name as string } : row, method, edit: e, was: renamed ? row.name : undefined, wasMethod: method !== base ? base : undefined }]
       })
       if (planned.length > 0 && !only) {
         for (const e of edits) {
-          if (e.kind === 'add' && e.group_id === sub.id && e.name) rows.push({ row: { id: e.item_id, name: e.name, days: {} }, method: 'clean', edit: e })
+          if (e.kind === 'add' && e.group_id === sub.id && e.name) rows.push({ row: { id: e.item_id, name: e.name, days: {} }, method: e.method ?? 'clean', edit: e })
         }
       }
       if (rows.length > 0) out.push({ section: section.name, sub, rows })

@@ -9,16 +9,24 @@ export function useSignedUrls(rows: EvidenceRow[] | undefined): Record<string, s
   const key = (rows ?? []).filter((r) => !r.file_removed_at).map((r) => r.storage_path).join('|')
   useEffect(() => {
     // A photo whose file was removed under the retention schedule has nothing to open.
+    // Only photos not yet signed are asked for, and earlier links are kept as they are: a new link for every photo each time
+    // one is added made the phone download them all again.
     const paths = (rows ?? []).filter((r) => !r.file_removed_at).map((r) => r.storage_path)
-    if (paths.length === 0) return
+    const missing = paths.filter((p) => !urls[p])
+    if (missing.length === 0) return
+    let live = true
     supabase()
       .storage.from('evidence')
-      .createSignedUrls(paths, 3600)
+      .createSignedUrls(missing, 3600)
       .then(({ data }) => {
-        const out: Record<string, string> = {}
-        for (const d of data ?? []) if (d.path && d.signedUrl) out[d.path] = d.signedUrl
-        setUrls(out)
+        if (!live) return
+        const add: Record<string, string> = {}
+        for (const d of data ?? []) if (d.path && d.signedUrl) add[d.path] = d.signedUrl
+        if (Object.keys(add).length > 0) setUrls((prev) => ({ ...prev, ...add }))
       })
+    return () => {
+      live = false
+    }
   }, [key])
   return urls
 }
@@ -36,7 +44,7 @@ export function PhotoStrip({ rows, urls }: { rows: EvidenceRow[]; urls: Record<s
         ) : (
           <a key={r.id} href={urls[r.storage_path]} target="_blank" rel="noreferrer" className="relative shrink-0">
             {urls[r.storage_path] ? (
-              <img src={urls[r.storage_path]} alt={r.kind === 'photo_before' ? 'Before' : 'After'} className="size-24 rounded-lg object-cover" />
+              <img src={urls[r.storage_path]} alt={r.kind === 'photo_before' ? 'Before' : 'After'} className="size-24 rounded-lg object-cover" loading="lazy" decoding="async" />
             ) : (
               <div className="size-24 rounded-lg bg-line" />
             )}

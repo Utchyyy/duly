@@ -1,12 +1,16 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useCrewOutbox } from '#/components/CrewDevice'
 import { PhotoStrip, useSignedUrls } from '#/components/Evidence'
 import type { EvidenceRow } from '#/components/Evidence'
 import { FocusTasks } from '#/components/FocusTasks'
+import { DayReport } from '#/components/DayReport'
 import { Badge, ErrorNote, Loading } from '#/components/ui'
 import { useAuth } from '#/lib/auth'
+import { SKIP_CODES, bySection, readOpen, remaining, suggestSkipCode, taskState, writeOpen } from '#/lib/crew/checklist'
+import type { SkipCode, TaskState } from '#/lib/crew/checklist'
 import { friendlyError } from '#/lib/crew/outbox'
+import { shrinkPhoto } from '#/lib/image'
 import { must, position, useLoad, when } from '#/lib/format'
 import { liveLocation, locationProblem } from '#/lib/location'
 import type { LocationFailure } from '#/lib/location'
@@ -77,7 +81,7 @@ function JobSheet() {
       db.rpc('job_plan_day', { p_job: jobId }),
       db.from('plan_results').select('plan_item_id, done').eq('job_id', jobId),
       // The crew's changes to today's checklist (skipped, reworded or added areas).
-      db.from('visit_area_edits').select('kind, item_id, group_id, name, reason').eq('job_id', jobId).order('created_at'),
+      db.from('visit_area_edits').select('kind, item_id, group_id, name, reason, method, reason_code').eq('job_id', jobId).order('created_at'),
       // A rework visit is for one cleaning area: the booking records which (the crew cannot read the client's report itself).
       job.rework_of_issue
         ? db
@@ -131,6 +135,13 @@ function JobSheet() {
   // Checking in needs where the person is now: see checkIn below.
   const [locating, setLocating] = useState(false)
   const [noLocation, setNoLocation] = useState<LocationFailure | null>(null)
+  // Which sections and tasks are open stays across reloads (and a phone that drops the page while the camera is open).
+  const [openState, setOpenState] = useState<Record<string, boolean>>(() => readOpen(jobId))
+  useEffect(() => writeOpen(jobId, openState), [jobId, openState])
+  // A tick shows at once; the refreshed data replaces it.
+  const [optimistic, setOptimistic] = useState<Record<string, boolean>>({})
+  useEffect(() => setOptimistic({}), [data])
+  const [showLeft, setShowLeft] = useState(false)
 
   if (error && !data) {
     return (
@@ -225,7 +236,7 @@ function JobSheet() {
       ? workForDay(data.plan, data.planDay, data.rework?.item, data.visitEdits)
       : null
   const rowDone = (id: string) =>
-    data.planResults.some((r) => r.plan_item_id === id && r.done)
+    optimistic[id] ?? data.planResults.some((r) => r.plan_item_id === id && r.done)
   const hasAfter = (areaId: string) =>
     data.evidence.some((e) => e.area_id === areaId && e.kind === 'photo_after')
   // A schedule that plans nothing today has no areas: the crew take at least one after photo of the work.
@@ -255,10 +266,22 @@ function JobSheet() {
       : data.schedule.flatMap((s) =>
           s.areas.map((a) => ({ section: s.name, area: a })),
         )
+  // A task (a part of the site) is complete only with every area ticked and an after photo.
+  const afterCount = (areaId: string) => data.evidence.filter((e) => e.area_id === areaId && e.kind === 'photo_after').length
+  const tasks = (groups ?? []).map((g) => {
+    const doneRows = g.rows.filter((r) => rowDone(r.row.id)).length
+    return { section: g.section, id: g.sub.id, name: g.sub.name, state: taskState(doneRows, g.rows.length, afterCount(g.sub.id)), doneRows, g }
+  })
+  const blocks = bySection(tasks)
+  const left = remaining(tasks)
+  const setOpen = (key: string, value: boolean) => setOpenState((p) => ({ ...p, [key]: value }))
+  function goTo(section: string, id: string) {
+    setOpenState((p) => ({ ...p, ['s:' + section]: true, ['t:' + id]: true }))
+    setShowLeft(false)
+    setTimeout(() => document.getElementById('task-' + id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60)
+  }
   const doneAreas = groups
-    ? groups.filter(
-        (g) => g.rows.every((r) => rowDone(r.row.id)) && hasAfter(g.sub.id),
-      ).length
+    ? tasks.filter((t) => t.state === 'done').length
     : areas.filter(
         ({ area }) =>
           area.standards.every((st) => ticked(area.id, st.id)) &&
@@ -266,7 +289,7 @@ function JobSheet() {
       ).length
 
   return (
-    <div className="space-y-6 pb-24">
+    <div className="space-y-6 pb-44">
       <div>
         <Link
           to="/crew"
@@ -363,26 +386,56 @@ function JobSheet() {
             <p className="text-sm text-ink-2">
               {data.rework
                 ? 'Tick the area when it is right, and take an after photo.'
-                : `${DAY_FULL[data.planDay]}'s work: tick each cleaning area as you finish it, and take an after photo for every part.`}{' '}
-              {doneAreas} of {groups.length} parts done.
+                : `${DAY_FULL[data.planDay]}'s work: tick each cleaning area as you finish it, and take an after photo for every task.`}{' '}
+              {doneAreas} of {groups.length} tasks done.
             </p>
           )}
-          {groups.map((g) => (
-            <GroupCard
-              key={g.sub.id}
-              jobId={jobId}
-              section={g.section}
-              groupId={g.sub.id}
-              name={g.sub.name}
-              rows={g.rows}
-              editable={working}
-              canEdit={working && !data.rework}
-              done={rowDone}
-              evidence={data.evidence.filter((e) => e.area_id === g.sub.id)}
-              urls={urls}
-              onChange={reload}
-            />
-          ))}
+          {blocks.map((b, bi) => {
+            const firstOpen = blocks.findIndex((x) => !x.complete) === bi
+            const sOpen = openState['s:' + b.section] ?? firstOpen
+            return (
+              <section key={b.section} className="space-y-2">
+                <button
+                  type="button"
+                  className="card flex min-h-[52px] w-full items-center justify-between gap-3 p-3 text-left"
+                  aria-expanded={sOpen}
+                  onClick={() => setOpen('s:' + b.section, !sOpen)}
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Mark state={b.complete ? 'done' : b.tasks.some((t) => t.state === 'needs_photo') ? 'needs_photo' : 'todo'} />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">{b.section}</span>
+                      <span className="block text-xs text-ink-2">
+                        {b.done} of {b.tasks.length} tasks done
+                      </span>
+                    </span>
+                  </span>
+                  <Chevron open={sOpen} />
+                </button>
+                {sOpen &&
+                  b.tasks.map((t) => (
+                    <TaskCard
+                      key={t.id}
+                      jobId={jobId}
+                      groupId={t.id}
+                      name={t.name}
+                      state={t.state}
+                      doneRows={t.doneRows}
+                      rows={t.g.rows}
+                      editable={working}
+                      canEdit={working && !data.rework}
+                      done={rowDone}
+                      onTick={(id, v) => setOptimistic((p) => ({ ...p, [id]: v }))}
+                      evidence={data.evidence.filter((e) => e.area_id === t.id)}
+                      urls={urls}
+                      onChange={reload}
+                      open={openState['t:' + t.id] ?? false}
+                      setOpen={(v) => setOpen('t:' + t.id, v)}
+                    />
+                  ))}
+              </section>
+            )
+          })}
         </>
       )}
 
@@ -422,18 +475,40 @@ function JobSheet() {
         </section>
       )}
 
+      {(working || job.status === 'completed') && (
+        <DayReport jobId={jobId} refreshKey={`${data.planResults.length}-${data.evidence.length}-${data.visitEdits.length}-${job.status}`} />
+      )}
+
       {working && (
-        <div className="fixed inset-x-0 bottom-0 border-t border-line bg-ground/95 p-3 backdrop-blur">
-          <div className="mx-auto max-w-xl">
-            <button
-              className="btn btn-primary w-full"
-              disabled={busy || doneAreas < areas.length}
-              onClick={() => void complete()}
-            >
+        <div className="fixed inset-x-0 bottom-0 border-t border-line bg-ground px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="mx-auto max-w-xl space-y-2">
+            {showLeft && left.length > 0 && (
+              <ul className="card max-h-64 divide-y divide-line overflow-y-auto overscroll-contain">
+                {left.map(({ task, needs }) => (
+                  <li key={task.id}>
+                    <button type="button" className="flex min-h-[52px] w-full items-center justify-between gap-3 p-3 text-left" onClick={() => goTo(task.section, task.id)}>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold">{task.name}</span>
+                        <span className="block truncate text-xs text-ink-2">
+                          {task.section} · {needs}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-sm font-semibold text-primary">Go</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {doneAreas < areas.length && groups && left.length > 0 && (
+              <button type="button" className="btn btn-ghost w-full text-sm" onClick={() => setShowLeft((v) => !v)}>
+                {showLeft ? 'Hide the list' : 'Show me what is left'}
+              </button>
+            )}
+            <button className="btn btn-primary w-full" disabled={busy || doneAreas < areas.length} onClick={() => void complete()}>
               {doneAreas < areas.length
                 ? photosMode
                   ? 'Take an after photo to finish'
-                  : `${areas.length - doneAreas} ${groups ? 'part(s)' : 'area(s)'} to finish`
+                  : `${areas.length - doneAreas} ${groups ? 'task(s)' : 'area(s)'} to finish`
                 : 'Finish and send to client'}
             </button>
           </div>
@@ -468,14 +543,10 @@ function usePhotos(jobId: string, areaId: string, onChange: () => void) {
     try {
       // Where and when the photo was taken is fixed now, so a late upload still records the real time and place.
       const pos = await position()
-      const ext =
-        file.type === 'image/png'
-          ? 'png'
-          : file.type === 'image/webp'
-            ? 'webp'
-            : file.type === 'image/heic'
-              ? 'heic'
-              : 'jpg'
+      // Camera files are 3 to 6 MB: shrink to a clear 1600 px JPEG before it is kept or sent.
+      const photo = await shrinkPhoto(file)
+      const mime = photo.type || file.type || 'image/jpeg'
+      const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : mime === 'image/heic' ? 'heic' : 'jpg'
       const outcome = await outbox.submit({
         id: crypto.randomUUID(),
         userId,
@@ -484,8 +555,8 @@ function usePhotos(jobId: string, areaId: string, onChange: () => void) {
         planItemId: planItemId ?? null,
         kind,
         path: `${jobId}/${areaId}/${Date.now()}-${kind}.${ext}`,
-        mime: file.type || 'image/jpeg',
-        blob: file,
+        mime,
+        blob: photo,
         lat: pos.lat,
         lng: pos.lng,
         takenAt: new Date().toISOString(),
@@ -655,52 +726,89 @@ function AreaCard({
   )
 }
 
-/** One sub-section of the day's work: its cleaning areas to tick, and the photos for that part of the site. */
-function GroupCard({
+function Mark({ state }: { state: TaskState }) {
+  const base = 'flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold'
+  if (state === 'done') return <span className={`${base} bg-primary text-white`} aria-label="Done">✓</span>
+  if (state === 'needs_photo') return <span className={`${base} bg-alert-bg text-alert`} aria-label="Needs an after photo">!</span>
+  if (state === 'in_progress') return <span className={`${base} bg-tint text-primary`} aria-label="Started">…</span>
+  return <span className={`${base} border border-line`} aria-label="Not started" />
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <span aria-hidden className={`shrink-0 text-ink-2 transition-transform ${open ? 'rotate-180' : ''}`}>
+      ▾
+    </span>
+  )
+}
+
+/**
+ * One task: a part of the site with its cleaning areas. Closed it is one line with a mark; a finished task (every area ticked and an
+ * after photo) closes itself and stays closed unless the person opens it to correct something.
+ */
+function TaskCard({
   jobId,
-  section,
   groupId,
   name,
+  state,
+  doneRows,
   rows,
   editable,
   canEdit,
   done,
+  onTick,
   evidence,
   urls,
   onChange,
+  open,
+  setOpen,
 }: {
   jobId: string
-  section: string
   groupId: string
   name: string
+  state: TaskState
+  doneRows: number
   rows: {
     row: { id: string; name: string; standard?: boolean }
     method: keyof typeof METHOD_LABEL
     edit?: VisitEdit
     was?: string
+    wasMethod?: keyof typeof METHOD_LABEL
   }[]
   editable: boolean
   canEdit: boolean
   done: (id: string) => boolean
+  onTick: (id: string, value: boolean) => void
   evidence: EvidenceRow[]
   urls: Record<string, string>
   onChange: () => void
+  open: boolean
+  setOpen: (v: boolean) => void
 }) {
-  const { busy, error, setError, note, saved, upload } = usePhotos(
-    jobId,
-    groupId,
-    onChange,
-  )
+  const { busy, error, setError, note, saved, upload } = usePhotos(jobId, groupId, onChange)
   const before = useRef<HTMLInputElement>(null)
   const after = useRef<HTMLInputElement>(null)
   const rowShot = useRef<HTMLInputElement>(null)
   const [rowFor, setRowFor] = useState<string | null>(null)
-  // One open editor at a time: reword or skip an area, or add one to this part.
-  const [editing, setEditing] = useState<{ id: string; mode: 'reword' | 'skip' | 'add' } | null>(null)
+  // One open editor at a time: more options for an area, reword, skip, or add.
+  const [editing, setEditing] = useState<{ id: string; mode: 'more' | 'reword' | 'skip' | 'add' } | null>(null)
   const [text, setText] = useState('')
-  const [why, setWhy] = useState('')
+  const [code, setCode] = useState<SkipCode | null>(null)
 
-  async function change(args: { kind: string; item?: string; name?: string; reason?: string; group?: string }) {
+  // A task that has just been completed folds away.
+  const was = useRef(state)
+  useEffect(() => {
+    if (was.current !== 'done' && state === 'done') setOpen(false)
+    was.current = state
+  }, [state, setOpen])
+
+  function close() {
+    setEditing(null)
+    setText('')
+    setCode(null)
+  }
+
+  async function change(args: { kind: string; item?: string; name?: string; reason?: string; group?: string; method?: string; code?: string }) {
     setError(null)
     const { error: err } = await supabase().rpc('edit_visit_area', {
       p_job: jobId,
@@ -709,219 +817,276 @@ function GroupCard({
       p_name: args.name,
       p_reason: args.reason,
       p_group: args.group,
+      p_method: args.method,
+      p_code: args.code,
     })
     if (err) return setError(friendlyError(err))
-    setEditing(null)
-    setText('')
-    setWhy('')
+    close()
     onChange()
   }
 
   async function toggle(id: string) {
     setError(null)
     const db = supabase()
-    const { error: err } = done(id)
-      ? await db
-          .from('plan_results')
-          .update({ done: false })
-          .eq('job_id', jobId)
-          .eq('plan_item_id', id)
-      : await db
-          .from('plan_results')
-          .upsert(
-            { job_id: jobId, plan_item_id: id, done: true },
-            { onConflict: 'job_id,plan_item_id' },
-          )
-    if (err) return setError(friendlyError(err))
+    const next = !done(id)
+    onTick(id, next)
+    const { error: err } = next
+      ? await db.from('plan_results').upsert({ job_id: jobId, plan_item_id: id, done: true }, { onConflict: 'job_id,plan_item_id' })
+      : await db.from('plan_results').update({ done: false }).eq('job_id', jobId).eq('plan_item_id', id)
+    if (err) {
+      onTick(id, !next)
+      return setError(friendlyError(err))
+    }
     onChange()
   }
 
+  const stateText =
+    state === 'done'
+      ? 'Done'
+      : state === 'needs_photo'
+        ? 'Needs an after photo'
+        : `${doneRows} of ${rows.length} areas ticked`
+
   return (
-    <div className="card space-y-3 p-4">
-      <div>
-        <p className="font-semibold">{name}</p>
-        <p className="text-xs text-ink-2">{section}</p>
-      </div>
-      <ul className="space-y-1">
-        {rows.map(({ row, method, edit, was }) => (
-          <li key={row.id} className="space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <label
-              className={`flex min-h-[44px] flex-1 items-center gap-3 ${editable ? 'cursor-pointer' : ''}`}
-            >
-              <input
-                type="checkbox"
-                className="size-5 shrink-0 accent-[var(--color-primary)]"
-                checked={done(row.id)}
-                disabled={!editable}
-                onChange={() => void toggle(row.id)}
-              />
-              <span className="text-sm">{row.name}</span>
-              <span className="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-primary">
-                {row.standard ? 'Client standard' : METHOD_LABEL[method]}
-              </span>
-            </label>
-            {editable && (
-              <button
-                className="btn btn-ghost shrink-0 text-xs"
-                disabled={busy}
-                aria-label={`Photo of ${row.name}`}
-                onClick={() => {
-                  setRowFor(row.id)
-                  rowShot.current?.click()
-                }}
-              >
-                Photo
-              </button>
-            )}
-          </div>
-          {edit && (
-            <p className="text-xs text-ink-2">
-              {edit.kind === 'add' ? 'Added today' : `Reworded today (scheduled: ${was})`}
-              {edit.reason ? `: ${edit.reason}` : ''}
+    <div id={`task-${groupId}`} className="card scroll-mt-24 overflow-hidden">
+      <button type="button" className="flex min-h-[56px] w-full items-center justify-between gap-3 p-3 text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="flex min-w-0 items-center gap-3">
+          <Mark state={state} />
+          <span className="min-w-0">
+            <span className="block truncate font-semibold">{name}</span>
+            <span className={`block text-xs ${state === 'needs_photo' ? 'font-semibold text-alert' : 'text-ink-2'}`}>{stateText}</span>
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          {state === 'done' && !open && <span className="text-xs text-ink-2">Correct</span>}
+          <Chevron open={open} />
+        </span>
+      </button>
+
+      {open && (
+        <div className="space-y-3 border-t border-line p-3">
+          {state === 'done' && <p className="rounded-lg bg-tint p-2 text-xs text-primary">Completed. Change something only if a correction is needed.</p>}
+          {state === 'needs_photo' && (
+            <p className="rounded-lg bg-alert-bg p-2 text-sm text-alert" role="status">
+              Every area is ticked. This task is not complete until you take an after photo.
             </p>
           )}
-          {canEdit && (
-            <div className="flex flex-wrap gap-2">
-              <button
-                className="btn btn-ghost text-xs"
-                onClick={() => {
-                  setEditing({ id: row.id, mode: 'reword' })
-                  setText(row.name)
-                  setWhy('')
-                }}
-              >
-                Edit
-              </button>
-              {edit?.kind === 'add' ? (
-                <button className="btn btn-ghost text-xs" disabled={busy} onClick={() => void change({ kind: 'undo', item: row.id })}>
-                  Remove
-                </button>
-              ) : (
-                <>
-                  {edit && (
-                    <button className="btn btn-ghost text-xs" disabled={busy} onClick={() => void change({ kind: 'undo', item: row.id })}>
-                      Put back
+          <ul className="space-y-2">
+            {rows.map(({ row, method, edit, was: wasName, wasMethod }) => (
+              <li key={row.id} className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <label className={`flex min-h-[44px] min-w-0 flex-1 items-center gap-3 ${editable ? 'cursor-pointer' : ''}`}>
+                    <input
+                      type="checkbox"
+                      className="size-6 shrink-0 accent-[var(--color-primary)]"
+                      checked={done(row.id)}
+                      disabled={!editable}
+                      onChange={() => void toggle(row.id)}
+                    />
+                    <span className="min-w-0 text-sm">{row.name}</span>
+                  </label>
+                  {canEdit && !row.standard ? (
+                    <select
+                      className="field w-auto shrink-0 text-base"
+                      aria-label={`How ${row.name} is cleaned today`}
+                      value={method}
+                      onChange={(e) => void change({ kind: 'method', item: row.id, method: e.target.value })}
+                    >
+                      {Object.entries(METHOD_LABEL).map(([m, label]) => (
+                        <option key={m} value={m}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-primary">{row.standard ? 'Client standard' : METHOD_LABEL[method]}</span>
+                  )}
+                  {editable && (
+                    <button
+                      className="btn btn-ghost shrink-0 text-xs"
+                      disabled={busy}
+                      aria-label={`Photo of ${row.name}`}
+                      onClick={() => {
+                        setRowFor(row.id)
+                        rowShot.current?.click()
+                      }}
+                    >
+                      Photo
                     </button>
                   )}
-                  <button
-                    className="btn btn-ghost text-xs"
-                    onClick={() => {
-                      setEditing({ id: row.id, mode: 'skip' })
-                      setWhy('')
+                  {canEdit && (
+                    <button
+                      className="btn btn-ghost shrink-0 text-xs"
+                      aria-label={`More for ${row.name}`}
+                      aria-expanded={editing?.id === row.id}
+                      onClick={() => (editing?.id === row.id ? close() : setEditing({ id: row.id, mode: 'more' }))}
+                    >
+                      ⋯
+                    </button>
+                  )}
+                </div>
+                {edit && (
+                  <p className="text-xs text-ink-2">
+                    {edit.kind === 'add' ? 'Added today' : wasName ? `Reworded today (scheduled: ${wasName})` : ''}
+                    {wasMethod ? `${wasName || edit.kind === 'add' ? ' · ' : ''}Method changed today (scheduled: ${METHOD_LABEL[wasMethod]})` : ''}
+                  </p>
+                )}
+                {canEdit && editing?.id === row.id && editing.mode === 'more' && (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      className="btn btn-ghost text-xs"
+                      onClick={() => {
+                        setEditing({ id: row.id, mode: 'reword' })
+                        setText(row.name)
+                      }}
+                    >
+                      Reword
+                    </button>
+                    {edit?.kind === 'add' ? (
+                      <button className="btn btn-ghost text-xs" disabled={busy} onClick={() => void change({ kind: 'undo', item: row.id })}>
+                        Remove
+                      </button>
+                    ) : (
+                      <>
+                        {edit && (
+                          <button className="btn btn-ghost text-xs" disabled={busy} onClick={() => void change({ kind: 'undo', item: row.id })}>
+                            Put back as scheduled
+                          </button>
+                        )}
+                        <button
+                          className="btn btn-ghost text-xs"
+                          onClick={() => {
+                            setEditing({ id: row.id, mode: 'skip' })
+                            setText('')
+                            setCode(null)
+                          }}
+                        >
+                          Skip today
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+                {canEdit && editing?.id === row.id && editing.mode === 'reword' && (
+                  <form
+                    className="flex flex-wrap gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      void change({ kind: 'rename', item: row.id, name: text })
                     }}
                   >
-                    Skip today
-                  </button>
-                </>
-              )}
+                    <input className="field min-w-0 flex-1 text-base" value={text} maxLength={120} aria-label="New wording" onChange={(e) => setText(e.target.value)} />
+                    <button className="btn btn-primary text-sm" disabled={!text.trim()}>
+                      Save
+                    </button>
+                    <button type="button" className="btn btn-ghost text-sm" onClick={close}>
+                      Cancel
+                    </button>
+                  </form>
+                )}
+                {canEdit && editing?.id === row.id && editing.mode === 'skip' && (
+                  <form
+                    className="space-y-2 rounded-lg bg-line/40 p-2"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      if (code) void change({ kind: 'skip', item: row.id, code, reason: text })
+                    }}
+                  >
+                    <p className="text-sm font-semibold">Why is it being skipped?</p>
+                    <div className="grid grid-cols-1 gap-1">
+                      {SKIP_CODES.map((c) => (
+                        <label key={c.code} className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm">
+                          <input type="radio" name={`why-${row.id}`} className="size-5 accent-[var(--color-primary)]" checked={code === c.code} onChange={() => setCode(c.code)} />
+                          {c.label}
+                        </label>
+                      ))}
+                    </div>
+                    <input
+                      className="field text-base"
+                      value={text}
+                      maxLength={300}
+                      placeholder={code === 'other' ? 'Say what happened' : 'Anything the supervisor should know (optional)'}
+                      aria-label="Note about the skip"
+                      onChange={(e) => {
+                        setText(e.target.value)
+                        // A reason read from the words: pre-selected, and the person can change it.
+                        if (!code) setCode(suggestSkipCode(e.target.value))
+                      }}
+                    />
+                    <div className="flex gap-2">
+                      <button className="btn btn-primary text-sm" disabled={!code || (code === 'other' && !text.trim()) || busy}>
+                        Skip
+                      </button>
+                      <button type="button" className="btn btn-ghost text-sm" onClick={close}>
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+
+          {canEdit &&
+            (editing?.id === groupId && editing.mode === 'add' ? (
+              <form
+                className="flex flex-wrap gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void change({ kind: 'add', name: text, group: groupId })
+                }}
+              >
+                <input className="field min-w-0 flex-1 text-base" value={text} maxLength={120} placeholder="What else needs doing here?" aria-label="Area to add" onChange={(e) => setText(e.target.value)} />
+                <button className="btn btn-primary text-sm" disabled={!text.trim()}>
+                  Add
+                </button>
+                <button type="button" className="btn btn-ghost text-sm" onClick={close}>
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <button
+                className="btn btn-ghost text-sm"
+                onClick={() => {
+                  setEditing({ id: groupId, mode: 'add' })
+                  setText('')
+                }}
+              >
+                Add an area
+              </button>
+            ))}
+
+          <PhotoStrip rows={evidence} urls={urls} />
+          {editable && (
+            <div className="flex flex-wrap gap-2">
+              <input ref={before} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void upload(e.target.files?.[0], 'photo_before')} />
+              <input ref={after} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void upload(e.target.files?.[0], 'photo_after')} />
+              <input
+                ref={rowShot}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  const id = rowFor ?? undefined
+                  e.target.value = ''
+                  void upload(f, 'photo_after', id)
+                }}
+              />
+              <button className="btn btn-ghost text-sm" disabled={busy} onClick={() => before.current?.click()}>
+                Before photo
+              </button>
+              <button className="btn btn-primary text-sm" disabled={busy} onClick={() => after.current?.click()}>
+                {busy ? 'Uploading…' : 'After photo'}
+              </button>
             </div>
           )}
-          {editing?.id === row.id && editing.mode === 'reword' && (
-            <form
-              className="flex flex-wrap gap-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                void change({ kind: 'rename', item: row.id, name: text })
-              }}
-            >
-              <input className="input min-h-[44px] flex-1" value={text} maxLength={120} aria-label="New wording" onChange={(e) => setText(e.target.value)} />
-              <button className="btn btn-primary text-sm" disabled={!text.trim()}>Save</button>
-              <button type="button" className="btn btn-ghost text-sm" onClick={() => setEditing(null)}>Cancel</button>
-            </form>
-          )}
-          {editing?.id === row.id && editing.mode === 'skip' && (
-            <form
-              className="flex flex-wrap gap-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                void change({ kind: 'skip', item: row.id, reason: why })
-              }}
-            >
-              <input className="input min-h-[44px] flex-1" value={why} maxLength={300} placeholder="Why is it being skipped?" aria-label="Reason for skipping" onChange={(e) => setWhy(e.target.value)} />
-              <button className="btn btn-primary text-sm" disabled={!why.trim()}>Skip</button>
-              <button type="button" className="btn btn-ghost text-sm" onClick={() => setEditing(null)}>Cancel</button>
-            </form>
-          )}
-          </li>
-        ))}
-      </ul>
-      {canEdit && (
-        editing?.id === groupId && editing.mode === 'add' ? (
-          <form
-            className="flex flex-wrap gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void change({ kind: 'add', name: text, group: groupId })
-            }}
-          >
-            <input className="input min-h-[44px] flex-1" value={text} maxLength={120} placeholder="What else needs doing here?" aria-label="Area to add" onChange={(e) => setText(e.target.value)} />
-            <button className="btn btn-primary text-sm" disabled={!text.trim()}>Add</button>
-            <button type="button" className="btn btn-ghost text-sm" onClick={() => setEditing(null)}>Cancel</button>
-          </form>
-        ) : (
-          <button
-            className="btn btn-ghost text-sm"
-            onClick={() => {
-              setEditing({ id: groupId, mode: 'add' })
-              setText('')
-            }}
-          >
-            Add an area
-          </button>
-        )
-      )}
-      <PhotoStrip rows={evidence} urls={urls} />
-      {editable && (
-        <div className="flex flex-wrap gap-2">
-          <input
-            ref={before}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="hidden"
-            onChange={(e) => void upload(e.target.files?.[0], 'photo_before')}
-          />
-          <input
-            ref={after}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="hidden"
-            onChange={(e) => void upload(e.target.files?.[0], 'photo_after')}
-          />
-          <input
-            ref={rowShot}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              const id = rowFor ?? undefined
-              e.target.value = ''
-              void upload(f, 'photo_after', id)
-            }}
-          />
-          <button
-            className="btn btn-ghost text-sm"
-            disabled={busy}
-            onClick={() => before.current?.click()}
-          >
-            Before photo
-          </button>
-          <button
-            className="btn btn-primary text-sm"
-            disabled={busy}
-            onClick={() => after.current?.click()}
-          >
-            {busy ? 'Uploading…' : 'After photo'}
-          </button>
+          <SavedNotice saved={saved} />
+          {note && <p className="text-xs text-primary">{note}</p>}
+          <ErrorNote message={error} />
         </div>
       )}
-      <SavedNotice saved={saved} />
-      {note && <p className="text-xs text-primary">{note}</p>}
-      <ErrorNote message={error} />
     </div>
   )
 }
