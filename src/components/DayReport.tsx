@@ -64,7 +64,7 @@ export function DayReport({ jobId, refreshKey }: { jobId: string; refreshKey?: u
           <dl className="grid grid-cols-2 gap-2">
             <Stat label="Planned" value={data.planned_minutes != null ? `${data.planned_minutes} min` : '—'} />
             <Stat label="Active" value={data.active_minutes != null ? `${data.active_minutes} min` : '—'} />
-            <Stat label="Quiet gaps" value={data.idle_minutes != null ? `${data.idle_minutes} min` : '—'} />
+            <Stat label="Time with nothing recorded" value={data.idle_minutes != null ? `${data.idle_minutes} min` : '—'} />
             <Stat label="Tasks done" value={`${t.tasks_done ?? 0} of ${t.tasks_planned ?? 0}`} />
             <Stat label="Skipped" value={String(t.skipped ?? 0)} />
             <Stat label="Photos" value={`${t.photos_before ?? 0} before, ${t.photos_after ?? 0} after`} />
@@ -107,7 +107,7 @@ export function DayReport({ jobId, refreshKey }: { jobId: string; refreshKey?: u
 
           {data.gaps.length > 0 && (
             <div>
-              <h3 className="mb-1 font-semibold">Quiet gaps</h3>
+              <h3 className="mb-1 font-semibold">Time with nothing recorded</h3>
               <ul className="space-y-1 text-xs text-ink-2">
                 {data.gaps.map((g) => (
                   <li key={g.from}>
