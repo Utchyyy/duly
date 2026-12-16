@@ -536,22 +536,24 @@ function JobSheet() {
                 <p className="font-semibold">End work and close the sheet?</p>
                 {!groups && doneAreas < areas.length ? (
                   <p className="text-sm text-alert">{areas.length - doneAreas} area(s) still need ticking and an after photo before you can end work.</p>
-                ) : blockers.length > 0 ? (
-                  <div className="rounded-lg bg-alert-bg p-2 text-sm text-alert" role="alert">
-                    <p>Take an after photo first for:</p>
-                    <ul className="list-disc pl-5">
-                      {blockers.map((t) => (
-                        <li key={t.id}>
-                          {t.name}{' '}
-                          <button type="button" className="font-semibold underline" onClick={() => { setEnding(false); goTo(t.section, t.id) }}>
-                            Go
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
                 ) : (
                   <>
+                    {blockers.length > 0 && (
+                      <div className="rounded-lg bg-alert-bg p-2 text-sm text-alert" role="status">
+                        <p>No after photo yet for:</p>
+                        <ul className="list-disc pl-5">
+                          {blockers.map((t) => (
+                            <li key={t.id}>
+                              {t.name}{' '}
+                              <button type="button" className="font-semibold underline" onClick={() => { setEnding(false); goTo(t.section, t.id) }}>
+                                Take one
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                        <p>You can still end work. These tasks will be recorded as ticked without a photo, not as complete.</p>
+                      </div>
+                    )}
                     {groups && unfinished > 0 && (
                       <div className="space-y-1">
                         <p className="text-sm">
@@ -575,13 +577,13 @@ function JobSheet() {
                         />
                       </div>
                     )}
-                    {groups && unfinished === 0 && <p className="text-sm text-ink-2">Every area is ticked and photographed. This sends the work to the client.</p>}
+                    {groups && unfinished === 0 && blockers.length === 0 && <p className="text-sm text-ink-2">Every area is ticked and photographed. This sends the work to the client.</p>}
                   </>
                 )}
                 <div className="flex gap-2">
                   <button
                     className="btn btn-primary flex-1"
-                    disabled={busy || (!groups && doneAreas < areas.length) || blockers.length > 0 || (endCode === 'other' && unfinished > 0 && !endNote.trim())}
+                    disabled={busy || (!groups && doneAreas < areas.length) || (endCode === 'other' && unfinished > 0 && !endNote.trim())}
                     onClick={() => void complete()}
                   >
                     {busy ? 'Ending…' : 'End work'}

@@ -47,20 +47,26 @@ begin
   perform tests.as_user(crew);
   perform tests.throws(format('select public.end_work(%L)', job), '%Start work before%', 'work cannot be ended before it is started');
   perform public.check_in(job, 51.8893, 0.9043);
-  perform tests.throws(format('select public.end_work(%L)', job), '%Nothing has been ticked%', 'ending with nothing ticked is refused');
+  perform tests.throws(format('select public.end_work(%L)', job), '%Say why%', 'leaving areas needs a reason');
+  -- Nothing ticked can still be ended, with a reason: everything is recorded as skipped (rolled back here so the test can go on).
+  begin
+    perform public.end_work(job, 'not_accessible');
+    perform tests.eq((select count(*)::int from public.visit_area_edits where job_id = job and kind = 'skip' and reason_code = 'not_accessible'), 3, 'a visit with nothing done ends with every area skipped');
+    raise exception 'undo';
+  exception when others then
+    if sqlerrm <> 'undo' then raise; end if;
+  end;
 
   insert into public.plan_results (job_id, plan_item_id, done) values (job, 'r1', true);
   perform tests.throws(format('select public.end_work(%L)', job), '%Say why%', 'leaving areas needs a reason');
   perform tests.throws(format('select public.end_work(%L, %L)', job, 'other'), '%Say why%', '"other" needs words');
-  -- r1 is ticked but g1 has no after photo: the finish is refused and the skips are undone with it.
-  perform tests.throws(format('select public.end_work(%L, %L)', job, 'next_visit'), '%after photo%', 'a worked part still needs its after photo');
-  perform tests.eq((select count(*)::int from public.visit_area_edits where job_id = job and kind = 'skip'), 0, 'a refused end leaves no skips behind');
-
-  insert into public.evidence (job_id, area_id, kind, storage_path, lat, lng) values (job, 'g1', 'photo_after', job || '/g1/a.jpg', 51.8893, 0.9043);
+  -- r1 is ticked but g1 has no after photo: the plain finish still refuses, ending work does not.
+  perform tests.throws(format('select public.complete_job(%L)', job), '%after photo%', 'the plain finish still needs the after photo');
   perform public.edit_visit_area(p_job => job, p_kind => 'add', p_name => 'Check mirrors', p_group => 'g1');
   n := public.end_work(job, 'next_visit');
   perform tests.eq(n, 3, 'r2, r3 and the added area were left');
-  perform tests.eq((select status from public.jobs where id = job), 'completed', 'the visit is completed');
+  perform tests.eq((select status from public.jobs where id = job), 'completed', 'the visit is completed without the after photo');
   perform tests.eq((select count(*)::int from public.visit_area_edits where job_id = job and kind = 'skip' and reason_code = 'next_visit'), 2, 'the planned areas left are skipped with the reason');
   perform tests.eq((select count(*)::int from public.visit_area_edits where job_id = job and kind = 'add'), 0, 'an added area left undone is dropped');
+  perform tests.ok((select data -> 'parts_without_after_photo' ? 'g1' from public.job_events where job_id = job and kind = 'check_out'), 'the check-out names the part with no after photo');
 end $$;
