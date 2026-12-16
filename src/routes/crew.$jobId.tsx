@@ -142,6 +142,10 @@ function JobSheet() {
   const [optimistic, setOptimistic] = useState<Record<string, boolean>>({})
   useEffect(() => setOptimistic({}), [data])
   const [showLeft, setShowLeft] = useState(false)
+  // Ending work: the confirmation panel, and the one reason given for whatever is left undone.
+  const [ending, setEnding] = useState(false)
+  const [endCode, setEndCode] = useState<SkipCode>('next_visit')
+  const [endNote, setEndNote] = useState('')
 
   if (error && !data) {
     return (
@@ -204,25 +208,43 @@ function JobSheet() {
     reload()
   }
 
+  // Ending work closes the sheet. In a plan, what is still unticked is recorded as skipped with one reason, then the usual
+  // finish checks apply (every part that was worked needs its after photo).
   async function complete() {
     setActionError(null)
     if (waitingPhotos > 0) return setTriedWhileWaiting(true)
     setTriedWhileWaiting(false)
     setBusy(true)
     const pos = await position()
-    const { error: err } = await supabase()
-      .rpc('complete_job', {
-        p_job: jobId,
-        p_lat: pos.lat as number,
-        p_lng: pos.lng as number,
-      })
-      .then(
-        (r) => r,
-        (e: unknown) => ({ data: null, error: { message: friendlyError(e) } }),
-      )
+    const { data: leftCount, error: err } = groups
+      ? await supabase()
+          .rpc('end_work', {
+            p_job: jobId,
+            p_code: endCode,
+            p_reason: endNote,
+            p_lat: pos.lat as number,
+            p_lng: pos.lng as number,
+          })
+          .then(
+            (r) => r,
+            (e: unknown) => ({ data: null, error: { message: friendlyError(e) } }),
+          )
+      : await supabase()
+          .rpc('complete_job', {
+            p_job: jobId,
+            p_lat: pos.lat as number,
+            p_lng: pos.lng as number,
+          })
+          .then(
+            (r) => ({ data: 0 as number | null, error: r.error }),
+            (e: unknown) => ({ data: null, error: { message: friendlyError(e) } }),
+          )
     setBusy(false)
     if (err) return setActionError(friendlyError(err))
-    setMessage('Done. The client has been asked to check the work.')
+    setEnding(false)
+    setMessage(
+      `Work ended. ${typeof leftCount === 'number' && leftCount > 0 ? `${leftCount} area(s) were left and recorded as skipped. ` : ''}The client has been asked to check the work.`,
+    )
     reload()
   }
 
@@ -274,6 +296,9 @@ function JobSheet() {
   })
   const blocks = bySection(tasks)
   const left = remaining(tasks)
+  // Ticked areas in a task with no after photo: ending work is refused until it has one.
+  const blockers = tasks.filter((t) => t.doneRows > 0 && afterCount(t.id) === 0)
+  const unfinished = tasks.reduce((n, t) => n + (t.g.rows.length - t.doneRows), 0)
   const setOpen = (key: string, value: boolean) => setOpenState((p) => ({ ...p, [key]: value }))
   function goTo(section: string, id: string) {
     setOpenState((p) => ({ ...p, ['s:' + section]: true, ['t:' + id]: true }))
@@ -363,13 +388,15 @@ function JobSheet() {
           </button>
         </div>
       )}
+      {beforeStart && <p className="card p-3 text-sm text-ink-2">Press Start work when you are on site. That opens today's work sheet; End work closes it and sends it to the client.</p>}
+      {job.status === 'completed' && !data.rework && <p className="card p-3 text-sm text-ink-2">Work ended. This sheet is closed and the client has been asked to check it.</p>}
       {beforeStart && (
         <button
           className="btn btn-primary w-full"
           disabled={busy}
           onClick={() => void checkIn()}
         >
-          {locating ? 'Finding your location…' : busy ? 'Checking in…' : noLocation ? 'Try again' : "I've arrived: check in"}
+          {locating ? 'Finding your location…' : busy ? 'Checking in…' : noLocation ? 'Try again' : 'Start work'}
         </button>
       )}
 
@@ -482,7 +509,7 @@ function JobSheet() {
       {working && (
         <div className="fixed inset-x-0 bottom-0 border-t border-line bg-ground px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="mx-auto max-w-xl space-y-2">
-            {showLeft && left.length > 0 && (
+            {showLeft && !ending && left.length > 0 && (
               <ul className="card max-h-64 divide-y divide-line overflow-y-auto overscroll-contain">
                 {left.map(({ task, needs }) => (
                   <li key={task.id}>
@@ -499,18 +526,76 @@ function JobSheet() {
                 ))}
               </ul>
             )}
-            {doneAreas < areas.length && groups && left.length > 0 && (
+            {!ending && doneAreas < areas.length && groups && left.length > 0 && (
               <button type="button" className="btn btn-ghost w-full text-sm" onClick={() => setShowLeft((v) => !v)}>
                 {showLeft ? 'Hide the list' : 'Show me what is left'}
               </button>
             )}
-            <button className="btn btn-primary w-full" disabled={busy || doneAreas < areas.length} onClick={() => void complete()}>
-              {doneAreas < areas.length
-                ? photosMode
-                  ? 'Take an after photo to finish'
-                  : `${areas.length - doneAreas} ${groups ? 'task(s)' : 'area(s)'} to finish`
-                : 'Finish and send to client'}
-            </button>
+            {ending ? (
+              <div className="card max-h-[65vh] space-y-2 overflow-y-auto overscroll-contain p-3">
+                <p className="font-semibold">End work and close the sheet?</p>
+                {!groups && doneAreas < areas.length ? (
+                  <p className="text-sm text-alert">{areas.length - doneAreas} area(s) still need ticking and an after photo before you can end work.</p>
+                ) : blockers.length > 0 ? (
+                  <div className="rounded-lg bg-alert-bg p-2 text-sm text-alert" role="alert">
+                    <p>Take an after photo first for:</p>
+                    <ul className="list-disc pl-5">
+                      {blockers.map((t) => (
+                        <li key={t.id}>
+                          {t.name}{' '}
+                          <button type="button" className="font-semibold underline" onClick={() => { setEnding(false); goTo(t.section, t.id) }}>
+                            Go
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <>
+                    {groups && unfinished > 0 && (
+                      <div className="space-y-1">
+                        <p className="text-sm">
+                          {unfinished} area(s) in {left.length} task(s) are not ticked. They will be recorded as skipped. Why?
+                        </p>
+                        <div className="grid grid-cols-1 gap-1">
+                          {SKIP_CODES.map((c) => (
+                            <label key={c.code} className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm">
+                              <input type="radio" name="end-why" className="size-5 accent-[var(--color-primary)]" checked={endCode === c.code} onChange={() => setEndCode(c.code)} />
+                              {c.label}
+                            </label>
+                          ))}
+                        </div>
+                        <input
+                          className="field text-base"
+                          value={endNote}
+                          maxLength={300}
+                          placeholder={endCode === 'other' ? 'Say what happened' : 'Anything the supervisor should know (optional)'}
+                          aria-label="Note about what was left"
+                          onChange={(e) => setEndNote(e.target.value)}
+                        />
+                      </div>
+                    )}
+                    {groups && unfinished === 0 && <p className="text-sm text-ink-2">Every area is ticked and photographed. This sends the work to the client.</p>}
+                  </>
+                )}
+                <div className="flex gap-2">
+                  <button
+                    className="btn btn-primary flex-1"
+                    disabled={busy || (!groups && doneAreas < areas.length) || blockers.length > 0 || (endCode === 'other' && unfinished > 0 && !endNote.trim())}
+                    onClick={() => void complete()}
+                  >
+                    {busy ? 'Ending…' : 'End work'}
+                  </button>
+                  <button className="btn btn-ghost" disabled={busy} onClick={() => setEnding(false)}>
+                    Not yet
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button className="btn btn-primary w-full" disabled={busy} onClick={() => setEnding(true)}>
+                {left.length > 0 || (!groups && doneAreas < areas.length) ? `End work (${groups ? left.length : areas.length - doneAreas} ${groups ? 'task(s)' : 'area(s)'} not finished)` : 'End work'}
+              </button>
+            )}
           </div>
         </div>
       )}
