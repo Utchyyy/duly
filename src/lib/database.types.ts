@@ -1417,9 +1417,9 @@ export type Database = {
         ]
       }
       visit_area_edits: {
-        Row: { id: string; job_id: string; kind: string; item_id: string; group_id: string | null; name: string | null; reason: string | null; created_by: string | null; created_at: string }
-        Insert: { id?: string; job_id: string; kind: string; item_id: string; group_id?: string | null; name?: string | null; reason?: string | null; created_by?: string | null; created_at?: string }
-        Update: { id?: string; job_id?: string; kind?: string; item_id?: string; group_id?: string | null; name?: string | null; reason?: string | null; created_by?: string | null; created_at?: string }
+        Row: { id: string; job_id: string; kind: string; item_id: string; group_id: string | null; name: string | null; reason: string | null; method: string | null; reason_code: string | null; created_by: string | null; created_at: string }
+        Insert: { id?: string; job_id: string; kind: string; item_id: string; group_id?: string | null; name?: string | null; reason?: string | null; method?: string | null; reason_code?: string | null; created_by?: string | null; created_at?: string }
+        Update: { id?: string; job_id?: string; kind?: string; item_id?: string; group_id?: string | null; name?: string | null; reason?: string | null; method?: string | null; reason_code?: string | null; created_by?: string | null; created_at?: string }
         Relationships: []
       }
       plan_results: {
@@ -2639,9 +2639,10 @@ export type Database = {
         Returns: string
       }
       edit_visit_area: {
-        Args: { p_job: string; p_kind: string; p_item?: string; p_name?: string; p_reason?: string; p_group?: string }
+        Args: { p_job: string; p_kind: string; p_item?: string; p_name?: string; p_reason?: string; p_group?: string; p_method?: string; p_code?: string }
         Returns: undefined
       }
+      visit_day_report: { Args: { p_job: string }; Returns: Json }
       update_focus_task: { Args: { p_task: string; p_body: string; p_area?: string }; Returns: undefined }
       cancel_focus_task: {
         Args: { p_task: string }

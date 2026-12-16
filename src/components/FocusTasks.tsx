@@ -7,6 +7,7 @@ import { friendlyError } from '#/lib/crew/outbox'
 import { must, useLoad, when } from '#/lib/format'
 import { SIDE_LABEL, checkFocusPhoto, finishProblem, focusPhotoPath, isOverdue } from '#/lib/focus'
 import type { FocusPhotoKind, FocusSide } from '#/lib/focus'
+import { shrinkPhoto } from '#/lib/image'
 import { supabase } from '#/lib/supabase'
 
 /**
@@ -198,15 +199,16 @@ function TaskCard({ task, urls, mode, jobId, onChange }: { task: TaskRow; urls: 
   const [body, setBody] = useState(task.body)
   const [area, setArea] = useState(task.area_name ?? '')
 
-  async function photo(file: File | undefined) {
-    if (!file) return
-    const bad = checkFocusPhoto(file)
+  async function photo(picked: File | undefined) {
+    if (!picked) return
+    const bad = checkFocusPhoto(picked)
     if (bad) return setProblem(bad)
     setBusy(true)
+    const file = await shrinkPhoto(picked)
     setProblem(null)
     setNote(null)
     const k = kind.current
-    const path = focusPhotoPath(task.id, k, file.name)
+    const path = focusPhotoPath(task.id, k, picked.name)
     if (mode === 'crew' && outbox && jobId && session?.user.id) {
       // The crew's phone may have no signal: the photo is kept and sent later with its original time, like a visit photo.
       try {

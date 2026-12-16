@@ -136,3 +136,12 @@ h3 {
     text-align: left;
   }
 }
+
+/* iPhone zooms the page when a field under 16px is focused; keep fields at 16px on small screens. */
+@media (max-width: 767px) {
+  .field,
+  select.field,
+  input.field {
+    font-size: 16px;
+  }
+}

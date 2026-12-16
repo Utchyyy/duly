@@ -122,3 +122,12 @@ test('the crew\'s changes to one visit: skip, reword and add', () => {
   assert.deepEqual(skippedOnDay(day, 'mon', edits), [{ name: 'Walls', reason: 'Locked' }])
   assert.deepEqual(workForDay(day, 'tue', null, edits), [], 'nothing is added to a day with nothing planned')
 })
+
+test('a method change for the day replaces the scheduled method and notes what it was', () => {
+  const edits: VisitEdit[] = [{ kind: 'method', item_id: 'a', group_id: null, name: null, reason: null, method: 'hoover', reason_code: null }]
+  const rows = workForDay(plan, 'sun', undefined, edits).flatMap((g) => g.rows)
+  const a = rows.find((r) => r.row.id === 'a')
+  assert.equal(a?.method, 'hoover')
+  assert.equal(a?.wasMethod, 'scrub')
+  assert.equal(rows.find((r) => r.row.id === 'b')?.method, 'wash')
+})

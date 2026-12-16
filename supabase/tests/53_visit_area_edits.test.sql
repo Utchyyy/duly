@@ -63,7 +63,7 @@ begin
 
   -- skip needs a reason; the schedule is untouched
   perform tests.throws(format('select public.edit_visit_area(%L, %L, %L)', job, 'skip', 'r1'), '%Say why%', 'a skip needs a reason');
-  perform public.edit_visit_area(job, 'skip', 'r1', null, 'Shower out of order');
+  perform public.edit_visit_area(p_job => job, p_kind => 'skip', p_item => 'r1', p_code => 'other', p_reason => 'Shower out of order');
   perform tests.eq(pg_temp.rows_n(job, crew), 2, 'a skipped area leaves the checklist');
   perform tests.throws(format('insert into public.plan_results (job_id, plan_item_id, done) values (%L, %L, true)', job, 'r1'), '%not planned for this visit%', 'a skipped area cannot be ticked');
   perform tests.ok((select (ws.plan -> 'sections' -> 0 -> 'subsections' -> 0 -> 'areas' -> 0 ->> 'name') = 'Shower drains' from public.work_schedules ws join public.jobs j on j.quote_id = ws.quote_id where j.id = job), 'the locked schedule is unchanged');
@@ -81,11 +81,11 @@ begin
   perform tests.eq(pg_temp.rows_n(job, crew), 3, 'two scheduled plus one added');
 
   -- the last area cannot be skipped
-  perform public.edit_visit_area(job, 'skip', 'r3', null, 'Locked room');
+  perform public.edit_visit_area(p_job => job, p_kind => 'skip', p_item => 'r3', p_code => 'not_accessible');
   -- the last area cannot be skipped (a visit planning one area)
   f2 := pg_temp.book_with_plan(null, ('{"sections":[{"id":"s1","name":"A","subsections":[{"id":"g1","name":"B","brief_area_id":null,"areas":[{"id":"r1","name":"Only","days":' || pg_temp.alldays('clean') || '}]}]}]}')::jsonb);
   perform tests.as_user((f2 ->> 'crew')::uuid); perform public.check_in((f2 ->> 'job')::uuid, 51.8893, 0.9043);
-  perform tests.throws(format('select public.edit_visit_area(%L, %L, %L, null, %L)', f2 ->> 'job', 'skip', 'r1', 'y'), '%At least one area%', 'one area must stay');
+  perform tests.throws(format('select public.edit_visit_area(p_job => %L, p_kind => %L, p_item => %L, p_code => %L)', f2 ->> 'job', 'skip', 'r1', 'not_needed'), '%At least one area%', 'one area must stay');
   perform tests.as_user(crew);
   -- undo
   perform public.edit_visit_area(job, 'undo', 'r3');
@@ -93,7 +93,7 @@ begin
 
   -- ticked areas cannot be skipped; finishing follows the edited list
   insert into public.plan_results (job_id, plan_item_id, done) values (job, 'r3', true);
-  perform tests.throws(format('select public.edit_visit_area(%L, %L, %L, null, %L)', job, 'skip', 'r3', 'z'), '%Untick%', 'a ticked area must be unticked before skipping');
+  perform tests.throws(format('select public.edit_visit_area(p_job => %L, p_kind => %L, p_item => %L, p_code => %L)', job, 'skip', 'r3', 'not_needed'), '%Untick%', 'a ticked area must be unticked before skipping');
   insert into public.plan_results (job_id, plan_item_id, done) values (job, 'r2', true), (job, added, true);
   insert into public.evidence (job_id, area_id, kind, storage_path, lat, lng) values
     (job, 'g1', 'photo_after', job || '/g1/1.jpg', 51.8893, 0.9043), (job, 'g2', 'photo_after', job || '/g2/1.jpg', 51.8893, 0.9043);

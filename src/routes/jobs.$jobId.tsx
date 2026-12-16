@@ -68,7 +68,7 @@ function Job() {
       // Whether this person may judge the work: the Enterprise's staff and a Client site manager can; a Client viewer only sees the record.
       db.rpc('can_judge_job', { p_job: jobId }),
       // What the crew changed on the day: areas skipped (with why), reworded or added.
-      db.from('visit_area_edits').select('kind, item_id, group_id, name, reason').eq('job_id', jobId).order('created_at'),
+      db.from('visit_area_edits').select('kind, item_id, group_id, name, reason, method, reason_code').eq('job_id', jobId).order('created_at'),
     ])
     const issueIds = must(issues).map((i) => i.id)
     const reworks = issueIds.length ? must(await db.from('jobs').select('id, status, scheduled_start, rework_of_issue').in('rework_of_issue', issueIds)) : []
