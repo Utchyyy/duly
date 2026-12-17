@@ -927,6 +927,22 @@ function TaskCard({
     onChange()
   }
 
+  // Ticking a whole task in one go (the crew did every area here). The photo is still needed before the task counts as complete.
+  async function tickAll() {
+    setError(null)
+    const todo = rows.filter(({ row }) => !done(row.id)).map(({ row }) => row.id)
+    if (todo.length === 0) return
+    todo.forEach((id) => onTick(id, true))
+    const { error: err } = await supabase()
+      .from('plan_results')
+      .upsert(todo.map((id) => ({ job_id: jobId, plan_item_id: id, done: true })), { onConflict: 'job_id,plan_item_id' })
+    if (err) {
+      todo.forEach((id) => onTick(id, false))
+      return setError(friendlyError(err))
+    }
+    onChange()
+  }
+
   const stateText =
     state === 'done'
       ? 'Done'
@@ -958,39 +974,46 @@ function TaskCard({
               Every area is ticked. This task is not complete until you take an after photo.
             </p>
           )}
+          {editable && doneRows < rows.length && (
+            <button type="button" className="btn btn-ghost w-full text-sm" disabled={busy} onClick={() => void tickAll()}>
+              Tick every area in this task
+            </button>
+          )}
           <ul className="space-y-2">
             {rows.map(({ row, method, edit, was: wasName, wasMethod }) => (
-              <li key={row.id} className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <label className={`flex min-h-[44px] min-w-0 flex-1 items-center gap-3 ${editable ? 'cursor-pointer' : ''}`}>
-                    <input
-                      type="checkbox"
-                      className="size-6 shrink-0 accent-[var(--color-primary)]"
-                      checked={done(row.id)}
-                      disabled={!editable}
-                      onChange={() => void toggle(row.id)}
-                    />
-                    <span className="min-w-0 text-sm">{row.name}</span>
-                  </label>
+              <li key={row.id} className="space-y-1 border-b border-line pb-2 last:border-0 last:pb-0">
+                <label className={`flex min-h-[44px] items-start gap-3 py-2 ${editable ? 'cursor-pointer' : ''}`}>
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-7 shrink-0 accent-[var(--color-primary)]"
+                    checked={done(row.id)}
+                    disabled={!editable}
+                    onChange={() => void toggle(row.id)}
+                  />
+                  <span className="min-w-0 flex-1 text-base leading-snug">{row.name}</span>
+                </label>
+                <div className="flex flex-wrap items-center gap-2 pl-10">
                   {canEdit && !row.standard ? (
-                    <select
-                      className="field w-auto shrink-0 text-base"
-                      aria-label={`How ${row.name} is cleaned today`}
-                      value={method}
-                      onChange={(e) => void change({ kind: 'method', item: row.id, method: e.target.value })}
-                    >
-                      {Object.entries(METHOD_LABEL).map(([m, label]) => (
-                        <option key={m} value={m}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="w-36">
+                      <select
+                        className="field text-base"
+                        aria-label={`How ${row.name} is cleaned today`}
+                        value={method}
+                        onChange={(e) => void change({ kind: 'method', item: row.id, method: e.target.value })}
+                      >
+                        {Object.entries(METHOD_LABEL).map(([m, label]) => (
+                          <option key={m} value={m}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   ) : (
-                    <span className="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-primary">{row.standard ? 'Client standard' : METHOD_LABEL[method]}</span>
+                    <span className="rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-primary">{row.standard ? 'Client standard' : METHOD_LABEL[method]}</span>
                   )}
                   {editable && (
                     <button
-                      className="btn btn-ghost shrink-0 text-xs"
+                      className="btn btn-ghost text-sm"
                       disabled={busy}
                       aria-label={`Photo of ${row.name}`}
                       onClick={() => {
@@ -1003,12 +1026,12 @@ function TaskCard({
                   )}
                   {canEdit && (
                     <button
-                      className="btn btn-ghost shrink-0 text-xs"
+                      className="btn btn-ghost text-sm"
                       aria-label={`More for ${row.name}`}
                       aria-expanded={editing?.id === row.id}
                       onClick={() => (editing?.id === row.id ? close() : setEditing({ id: row.id, mode: 'more' }))}
                     >
-                      ⋯
+                      More
                     </button>
                   )}
                 </div>
