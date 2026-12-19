@@ -26,6 +26,7 @@ export const PRO_NAV: NavItem[] = [
   { label: 'Performance', to: '/pro/performance' },
   { label: 'Focus tasks', to: '/pro/focus' },
   { label: 'Quality audits', to: '/pro/quality' },
+  { label: 'Protocols', to: '/pro/protocols' },
   { label: 'Shifts', to: '/pro/shifts', feature: 'shifts' },
   { label: 'Profile and rates', to: '/pro/profile' },
   { label: 'Verification', to: '/pro/verification' },

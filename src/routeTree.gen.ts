@@ -52,6 +52,7 @@ import { Route as ProJobsRouteImport } from './routes/pro.jobs'
 import { Route as ProPayoutsRouteImport } from './routes/pro.payouts'
 import { Route as ProPerformanceRouteImport } from './routes/pro.performance'
 import { Route as ProProfileRouteImport } from './routes/pro.profile'
+import { Route as ProProtocolsRouteImport } from './routes/pro.protocols'
 import { Route as ProQualityRouteImport } from './routes/pro.quality'
 import { Route as ProQuotesRouteImport } from './routes/pro.quotes'
 import { Route as ProRotaRouteImport } from './routes/pro.rota'
@@ -280,6 +281,11 @@ const ProProfileRoute = ProProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => ProRoute,
 } as any)
+const ProProtocolsRoute = ProProtocolsRouteImport.update({
+  id: '/protocols',
+  path: '/protocols',
+  getParentRoute: () => ProRoute,
+} as any)
 const ProQualityRoute = ProQualityRouteImport.update({
   id: '/quality',
   path: '/quality',
@@ -380,6 +386,7 @@ export interface FileRoutesByFullPath {
   '/pro/payouts': typeof ProPayoutsRoute
   '/pro/performance': typeof ProPerformanceRoute
   '/pro/profile': typeof ProProfileRoute
+  '/pro/protocols': typeof ProProtocolsRoute
   '/pro/quality': typeof ProQualityRoute
   '/pro/quotes': typeof ProQuotesRoute
   '/pro/rota': typeof ProRotaRoute
@@ -432,6 +439,7 @@ export interface FileRoutesByTo {
   '/pro/payouts': typeof ProPayoutsRoute
   '/pro/performance': typeof ProPerformanceRoute
   '/pro/profile': typeof ProProfileRoute
+  '/pro/protocols': typeof ProProtocolsRoute
   '/pro/quality': typeof ProQualityRoute
   '/pro/quotes': typeof ProQuotesRoute
   '/pro/rota': typeof ProRotaRoute
@@ -490,6 +498,7 @@ export interface FileRoutesById {
   '/pro/payouts': typeof ProPayoutsRoute
   '/pro/performance': typeof ProPerformanceRoute
   '/pro/profile': typeof ProProfileRoute
+  '/pro/protocols': typeof ProProtocolsRoute
   '/pro/quality': typeof ProQualityRoute
   '/pro/quotes': typeof ProQuotesRoute
   '/pro/rota': typeof ProRotaRoute
@@ -549,6 +558,7 @@ export interface FileRouteTypes {
     | '/pro/payouts'
     | '/pro/performance'
     | '/pro/profile'
+    | '/pro/protocols'
     | '/pro/quality'
     | '/pro/quotes'
     | '/pro/rota'
@@ -601,6 +611,7 @@ export interface FileRouteTypes {
     | '/pro/payouts'
     | '/pro/performance'
     | '/pro/profile'
+    | '/pro/protocols'
     | '/pro/quality'
     | '/pro/quotes'
     | '/pro/rota'
@@ -658,6 +669,7 @@ export interface FileRouteTypes {
     | '/pro/payouts'
     | '/pro/performance'
     | '/pro/profile'
+    | '/pro/protocols'
     | '/pro/quality'
     | '/pro/quotes'
     | '/pro/rota'
@@ -1000,6 +1012,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProProfileRouteImport
       parentRoute: typeof ProRoute
     }
+    '/pro/protocols': {
+      id: '/pro/protocols'
+      path: '/protocols'
+      fullPath: '/pro/protocols'
+      preLoaderRoute: typeof ProProtocolsRouteImport
+      parentRoute: typeof ProRoute
+    }
     '/pro/quality': {
       id: '/pro/quality'
       path: '/quality'
@@ -1177,6 +1196,7 @@ interface ProRouteChildren {
   ProPayoutsRoute: typeof ProPayoutsRoute
   ProPerformanceRoute: typeof ProPerformanceRoute
   ProProfileRoute: typeof ProProfileRoute
+  ProProtocolsRoute: typeof ProProtocolsRoute
   ProQualityRoute: typeof ProQualityRoute
   ProQuotesRoute: typeof ProQuotesRoute
   ProRotaRoute: typeof ProRotaRoute
@@ -1194,6 +1214,7 @@ const ProRouteChildren: ProRouteChildren = {
   ProPayoutsRoute: ProPayoutsRoute,
   ProPerformanceRoute: ProPerformanceRoute,
   ProProfileRoute: ProProfileRoute,
+  ProProtocolsRoute: ProProtocolsRoute,
   ProQualityRoute: ProQualityRoute,
   ProQuotesRoute: ProQuotesRoute,
   ProRotaRoute: ProRotaRoute,

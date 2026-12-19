@@ -2088,6 +2088,38 @@ export type Database = {
           },
         ]
       }
+      vendor_protocols: {
+        Row: {
+          contact_minutes: number | null
+          contamination: string | null
+          created_at: string
+          created_by: string | null
+          dilution: string | null
+          id: string
+          method: string | null
+          ppe: string | null
+          precautions: string | null
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          steps: string
+          submitted_at: string | null
+          surface: string | null
+          title: string
+          updated_at: string
+          vendor_org_id: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      protocol_links: {
+        Row: { area_name: string; protocol_id: string; vendor_org_id: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       work_plan_templates: {
         Row: {
           created_at: string
@@ -2829,6 +2861,27 @@ export type Database = {
       haversine_km: {
         Args: { lat1: number; lat2: number; lon1: number; lon2: number }
         Returns: number
+      }
+      save_protocol: { Args: { p_vendor: string; p_id: string | null; p_data: Json }; Returns: string }
+      delete_protocol: { Args: { p_id: string }; Returns: undefined }
+      submit_protocol: { Args: { p_id: string }; Returns: undefined }
+      review_protocol: { Args: { p_id: string; p_approve: boolean; p_note?: string | null }; Returns: undefined }
+      set_protocol_links: { Args: { p_id: string; p_names: string[] }; Returns: undefined }
+      job_protocols: {
+        Args: { p_job: string }
+        Returns: {
+          item_id: string
+          protocol_id: string
+          title: string
+          surface: string | null
+          contamination: string | null
+          method: string | null
+          steps: string
+          dilution: string | null
+          contact_minutes: number | null
+          ppe: string | null
+          precautions: string | null
+        }[]
       }
       job_plan_day: {
         Args: { p_job: string }

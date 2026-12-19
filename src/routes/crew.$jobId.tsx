@@ -46,6 +46,7 @@ function JobSheet() {
       visitEdits,
       booked,
       checkMode,
+      protocols,
     ] = await Promise.all([
       db
         .from('brief_versions')
@@ -94,6 +95,8 @@ function JobSheet() {
         : Promise.resolve({ data: null, error: null }),
       // 'plan': tick the schedule's areas; 'photos': the schedule plans nothing today, so photos only; 'standards': an older job with no schedule.
       db.rpc('job_check_mode', { p_job: jobId }),
+      // Approved cleaning protocols for the day's areas; the sheet works without them if this cannot be read.
+      db.rpc('job_protocols', { p_job: jobId }),
     ])
     const bookedData = (booked.data?.[0]?.data ?? null) as {
       area?: string
@@ -120,6 +123,7 @@ function JobSheet() {
       mode: checkMode.error
         ? null
         : (checkMode.data as 'plan' | 'photos' | 'standards' | null),
+      protocols: protocols.error ? [] : (protocols.data ?? []),
       rework: job.rework_of_issue
         ? { area: bookedData?.area ?? null, item: bookedData?.item ?? null }
         : null,
@@ -453,6 +457,7 @@ function JobSheet() {
                       canEdit={working && !data.rework}
                       done={rowDone}
                       onTick={(id, v) => setOptimistic((p) => ({ ...p, [id]: v }))}
+                      protocols={data.protocols.filter((x) => t.g.rows.some((r) => r.row.id === x.item_id))}
                       evidence={data.evidence.filter((e) => e.area_id === t.id)}
                       urls={urls}
                       onChange={reload}
@@ -844,6 +849,7 @@ function TaskCard({
   canEdit,
   done,
   onTick,
+  protocols,
   evidence,
   urls,
   onChange,
@@ -866,6 +872,7 @@ function TaskCard({
   canEdit: boolean
   done: (id: string) => boolean
   onTick: (id: string, value: boolean) => void
+  protocols: { protocol_id: string; title: string; surface: string | null; contamination: string | null; steps: string; dilution: string | null; contact_minutes: number | null; ppe: string | null; precautions: string | null }[]
   evidence: EvidenceRow[]
   urls: Record<string, string>
   onChange: () => void
@@ -973,6 +980,24 @@ function TaskCard({
             <p className="rounded-lg bg-alert-bg p-2 text-sm text-alert" role="status">
               Every area is ticked. This task is not complete until you take an after photo.
             </p>
+          )}
+          {protocols.length > 0 && (
+            <div className="space-y-2">
+              {[...new Map(protocols.map((x) => [x.protocol_id, x])).values()].map((x) => (
+                <details key={x.protocol_id} className="rounded-lg border border-line bg-tint/40 p-2 text-sm">
+                  <summary className="min-h-[44px] cursor-pointer py-2 font-medium">How to clean this: {x.title}</summary>
+                  <div className="space-y-1 pb-1 text-ink-2">
+                    {(x.surface || x.contamination) && <p>{[x.surface, x.contamination].filter(Boolean).join(' · ')}</p>}
+                    <p className="whitespace-pre-line text-ink">{x.steps}</p>
+                    {x.dilution && <p>Product and dilution: {x.dilution}</p>}
+                    {x.contact_minutes != null && <p>Contact time: {x.contact_minutes} minutes</p>}
+                    {x.ppe && <p>Wear: {x.ppe}</p>}
+                    {x.precautions && <p className="text-alert">Take care: {x.precautions}</p>}
+                    <p className="text-xs">Approved by your vendor administrator.</p>
+                  </div>
+                </details>
+              ))}
+            </div>
           )}
           {editable && doneRows < rows.length && (
             <button type="button" className="btn btn-ghost w-full text-sm" disabled={busy} onClick={() => void tickAll()}>
